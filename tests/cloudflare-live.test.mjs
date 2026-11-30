@@ -21,7 +21,7 @@ test('prefixes collapse each IPv6 /64 and reject invalid addresses',()=>{
 test('Google provisioner uses a bounded one-use v1beta token and locks the model/setup',async()=>{
  const now=Date.now(), d=await provisionToken(key,now,(url,init)=>{
   assert.equal(url,'https://generativelanguage.googleapis.com/v1beta/auth_tokens');
-  assert.equal(init.redirect,'error');assert.equal(init.headers['x-goog-api-key'],key);
+  assert.equal(init.redirect,'manual');assert.equal(init.headers['x-goog-api-key'],key);
   const a=JSON.parse(init.body);
   assert.equal(a.uses,1); assert.equal(Date.parse(a.expireTime)-now,180000);
   assert.equal(Date.parse(a.newSessionExpireTime)-now,30000);

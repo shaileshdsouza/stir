@@ -48,7 +48,7 @@ export async function hostedToken(request,env,body){
 export async function provisionToken(key,now,fetcher=fetch){
  const expiry=now+maxMs;
  const response=await fetcher('https://generativelanguage.googleapis.com/v1beta/auth_tokens',{
-  method:'POST',redirect:'error',signal:AbortSignal.timeout(8000),headers:{'x-goog-api-key':key,'content-type':'application/json'},
+  method:'POST',redirect:'manual',signal:AbortSignal.timeout(8000),headers:{'x-goog-api-key':key,'content-type':'application/json'},
   body:JSON.stringify({uses:1,expireTime:new Date(expiry).toISOString(),newSessionExpireTime:new Date(now+joinMs).toISOString(),
    bidiGenerateContentSetup:makeLiveSetup(model)})
  });
