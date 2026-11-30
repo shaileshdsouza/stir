@@ -1,3 +1,4 @@
+import {inspectImportedRecipe} from './clip-inspection.mjs';
 import {knownIngredientPhoto} from './ingredient-match.mjs';
 import {countdown,createCountdownDeadline} from './countdown.mjs';
 import {selectStepClip,stepVideoURL,connectStepPlayer} from './step-video.mjs';
@@ -258,6 +259,17 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
    const human=step.seconds%60===0?step.seconds/60+' min':step.seconds+' sec';
    button(timerRow,'Start '+human+' timer',()=>say(command('start timer'))).className='import-start-timer';
   }
+  if(step.sourceInspection){
+   const review=step.sourceInspection;
+   const details=add(instruction,'details');details.className='import-step-options';
+   add(details,'summary','What to look for');
+   add(details,'p',review.written.text);
+   link(details,'Publisher’s written recipe',review.written.sourceUrl);
+   link(details,'Publisher video chapter','https://www.youtube.com/watch?v='+review.clip.videoId+'&t='+review.clip.startSeconds+'s');
+   add(details,'p',review.limitation??'Chapter marks the technique; footage was not independently checked.').className='fine';
+   if(review.conflict)add(details,'p',review.conflict);
+   if(review.stir){add(details,'p','Stir guidance: '+review.stir.text);if(review.stir.sourceUrl)link(details,'Egg safety guidance',review.stir.sourceUrl);}
+  }
   if(step.tip){const tip=add(instruction,'aside');tip.className='import-kitchen-tip';add(tip,'strong','Kitchen tip');add(tip,'p',step.tip);}
   const options=add(instruction,'details');options.className='import-step-options';add(options,'summary','Timing options');
   const dryLabel=add(options,'label');dryLabel.className='fine';
@@ -345,6 +357,7 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
   return parts.filter(Boolean).join(' ');
  }
  function enter(recipe){
+  recipe=inspectImportedRecipe(recipe);
   session.recipe=recipe;session.index=0;session.started=false;session.prepping=false;session.done=false;session.followVideo=false;session.voiceVideoOpened=false;session.videoHiddenByUser=false;session.timerOffer=null;session.heardTips.clear();session.checked.clear();session.dry=false;session.photos.clear();onTimer?.(null,false);
   root.hidden=false;showRecipe(recipe);onImported?.();discover(recipe);$('import-recipe-title')?.focus();
  }
