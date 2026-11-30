@@ -33,3 +33,16 @@ See [JUDGE-PREVIEW.md](JUDGE-PREVIEW.md) for optional HTTPS deployment and [VIDE
 Cloudflare is not needed for the judge build. For this Node/Docker server, the closest Cloudflare option is [Containers](https://developers.cloudflare.com/containers/get-started/): it uses your Dockerfile and a Worker to route requests. Deployment needs [Wrangler](https://developers.cloudflare.com/workers/wrangler/), a running Docker engine, and the [Workers Paid plan](https://developers.cloudflare.com/containers/platform/pricing/). Cloudflare Pages is not a drop-in host for this server.
 
 Keep a public preview keyless: set `STIR_PUBLIC_ORIGIN` to the deployed HTTPS origin. This release disables Gemini in public-preview mode. A future protected deployment that enables Gemini must store keys as [Cloudflare secrets](https://developers.cloudflare.com/workers/configuration/secrets/) and pass them only to the server runtime, never to browser settings or GitHub. No Cloudflare deployment or billing is configured by this repo.
+
+### Optional keyless Worker demo
+
+The separate Worker entry point in `wrangler.jsonc` is an intentionally limited,
+keyless demo. It offers two credited, curated examples (Shakshuka and
+guacamole), with no Gemini requests and no arbitrary-link network fetches.
+The repository's Docker/Node entry point above remains the complete judge build.
+
+For managed builds, connect only this repository in Cloudflare Workers Builds.
+Select `main` for production, disable branch previews, use
+`node --test tests/*.test.mjs` as the build command, and
+`npx --yes wrangler@4.106.0 deploy` as the deploy command. No Gemini secrets
+or user-supplied keys should be added to this preview.
