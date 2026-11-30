@@ -23,7 +23,7 @@ const paths = {
   '/':'index.html','/round.css':'round.css','/round.mjs':'round.mjs','/shak.mjs':'shak.mjs','/usage.mjs':'usage.mjs',
   '/narration.mjs':'narration.mjs','/trace.mjs':'trace.mjs','/live.mjs':'live.mjs','/voice.mjs':'voice.mjs','/hybrid-voice.mjs':'hybrid-voice.mjs','/clip-inspection.mjs':'clip-inspection.mjs','/mic-worklet.js':'mic-worklet.js',
   '/recovery.mjs':'recovery.mjs','/demo-script.mjs':'demo-script.mjs','/demo-cost.mjs':'demo-cost.mjs',
-  '/dish-shakshuka.webp':'dish-shakshuka.webp','/dish-guacamole.webp':'dish-guacamole.webp',
+  '/dish-shakshuka.webp':'dish-shakshuka.webp','/dish-guacamole.webp':'dish-guacamole.webp','/hero-banana.webp':'hero-banana.webp','/hero-bruschetta.webp':'hero-bruschetta.webp','/hero-caprese.webp':'hero-caprese.webp','/hero-cookies.webp':'hero-cookies.webp','/hero-fruit.webp':'hero-fruit.webp','/hero-hummus.webp':'hero-hummus.webp','/hero-pancakes.webp':'hero-pancakes.webp','/hero-pesto.webp':'hero-pesto.webp',
   '/visual.mjs':'visual.mjs','/capsicum.svg':'capsicum.svg','/capsicum-photo.jpg':'capsicum-photo.jpg',
   '/import-ui.mjs':'import-ui.mjs','/turn-language.mjs':'turn-language.mjs','/ingredient-photos.mjs':'ingredient-photos.mjs',
   ...Object.fromEntries(['black','herb','onion','garlic','paprika','salt','avocado','roma','white-onion','lime','sea-salt','parsley','olive-oil','egg','bread','parmesan','butter','canned-tomatoes','breakfast-sausage','sugar'].map(x=>['/photo-'+x+'.jpg','photo-'+x+'.jpg'])),
