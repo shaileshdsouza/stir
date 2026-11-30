@@ -171,7 +171,7 @@ try{
   assert.equal(await go('return d.querySelector("[data-hero-slide].is-current").naturalWidth>0'),true);
   await go('click("#stir-prev");return true');
   assert.match(await go('return $("stir-slide-announcement").textContent'),/Guacamole, slide 2 of 10/);
-  assert.equal(await go('return $("stir-slide-credit").textContent'),'Jazz Guy · CC BY 4.0');
+  assert.equal(await go('return $("stir-slide-credit").textContent'),'AI-generated illustration');
   await cmd('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   assert.equal(await go('return getComputedStyle(d.querySelector(".stir-slide")).transitionDuration'),'0s');
   for(let i=0;i<10&&!(await go('return $("stir-replay").disabled'));i++)await sleep(40);

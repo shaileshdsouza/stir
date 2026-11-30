@@ -672,7 +672,7 @@ document.addEventListener('click',event=>{
 $('try-sample').onclick=()=>{testing.close();$('source-form').requestSubmit($('sample-quiet'));};
 for(const img of document.querySelectorAll('.recipe-example img')){
  img.addEventListener('error',()=>{img.hidden=true;},{once:true});
- const photo=examplePhotoURL(img.dataset.examplePhoto);if(photo)img.src=photo;
+ const photo=img.dataset.editorialPhoto??examplePhotoURL(img.dataset.examplePhoto);if(photo)img.src=photo;
 }
 // Homepage slideshow is visual only: manually opening a recipe follows the existing import path.
 function mountEditorialCarousel(){
@@ -681,6 +681,7 @@ function mountEditorialCarousel(){
  const slides=[...carousel.querySelectorAll('[data-hero-slide]')];
  const pad=n=>String(n).padStart(2,'0');
  const credit=$('stir-slide-credit');
+ credit.addEventListener('click',()=>{if(credit.getAttribute('href')==='#featured-image-note')document.querySelector('.example-credits').open=true;});
  const motion=matchMedia('(prefers-reduced-motion: reduce)');
  const rotation=$('stir-rotation'), replay=$('stir-replay'), jump=$('stir-try'), announce=$('stir-slide-announcement'), hero=$('hero');
  let index=0, requestedIndex=0, navigation=0, playing=!motion.matches, hovering=false, focusInside=false, timer, storyTimer;
