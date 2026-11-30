@@ -520,3 +520,32 @@ body[data-cook=source][data-imported=false] .import-entry:not(:has(#import-outpu
  .stir-link-card{margin-block-end:.8rem}
 }
 @media(max-width:345px){.stir-hero-frame{min-height:300px}}
+
+/* Voice to food: a one-time decorative entrance; it never masks the form. */
+.stir-intro-wave{display:none}
+.stir-hero-promise{position:relative}
+@media(prefers-reduced-motion:no-preference){
+ body[data-cook=source][data-imported=false] #hero.stir-intro-once .stir-intro-wave{
+  display:inline-flex;position:absolute;z-index:1;left:50%;top:50%;height:1.15rem;align-items:center;gap:3px;color:var(--stir-rust);pointer-events:none;
+  animation:stir-wave-to-words 620ms cubic-bezier(.22,.68,.25,1) both;
+ }
+ .stir-intro-wave i{width:3px;height:30%;background:currentColor;border-radius:3px}
+ .stir-intro-wave i:is(:nth-child(2),:nth-child(6)){height:52%}
+ .stir-intro-wave i:is(:nth-child(3),:nth-child(5)){height:75%}
+ .stir-intro-wave i:nth-child(4){height:100%}
+ body[data-cook=source][data-imported=false] #hero.stir-intro-once #hero-copy{animation:stir-words-arrive 620ms ease-out both}
+ body[data-cook=source][data-imported=false] #hero.stir-intro-once #hero-title{animation:stir-title-rise 720ms cubic-bezier(.22,.68,.25,1) 140ms both}
+ body[data-cook=source][data-imported=false] #hero.stir-intro-once .stir-slide.is-current{animation:stir-food-reveal 800ms cubic-bezier(.22,.68,.25,1) 130ms both}
+}
+@keyframes stir-wave-to-words{
+ 0%{opacity:.96;transform:translate(-50%,-50%) scaleX(.82)}
+ 46%{opacity:.8;transform:translate(-50%,-50%) scaleX(1.26)}
+ 100%{opacity:0;transform:translate(-50%,-50%) scale(.35,.65)}
+}
+@keyframes stir-words-arrive{
+ 0%{opacity:.14;transform:translateY(4px)}
+ 34%{opacity:.18}
+ 100%{opacity:1;transform:translateY(0)}
+}
+@keyframes stir-title-rise{from{opacity:.5;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@keyframes stir-food-reveal{from{clip-path:inset(20% 0 20% 0);opacity:.42}to{clip-path:inset(0);opacity:1}}

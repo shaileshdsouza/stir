@@ -124,6 +124,11 @@ try{
  for(let i=0;i<60&&!ready;i++){ready=await go('return $("checks")?.children.length===14');if(!ready)await sleep(100);}
  assert.ok(ready,JSON.stringify(errs));
  if(process.env.STIR_SMOKE_EDITORIAL){
+  assert.equal(await go('return $("hero-copy").textContent'),'Your voice-guided cooking companion');
+  assert.equal(await go('return $("hero-title").tagName'),'H1');
+  assert.equal(await go('return $("import-submit").disabled'),false);
+  for(let i=0;i<30&&(await go('return $("hero").classList.contains("stir-intro-once")'));i++)await sleep(50);
+  assert.equal(await go('return $("hero").classList.contains("stir-intro-once")'),false);
   assert.equal(await go('return $("stir-slide-name").textContent'),'Shakshuka');
   assert.equal(await go('return $("stir-try").dataset.url'),'https://www.youtube.com/watch?v=QOUd3lvuhMM');
   for(const [suffix,w,h] of [['desktop',1240,900],['mobile',390,844],['compact',320,720]]){

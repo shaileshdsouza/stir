@@ -531,7 +531,7 @@ function paint(){
  show('hero',!imported);show('import-form',!imported);
  show('timing-panel',stage==='cook'||stage==='done');
  show('recipe-footer',!entry&&!imported);
- if(entry){set('hero-kicker','COOK WITH STIR');set('hero-title','Cook something.');set('hero-copy','Your voice-guided cooking companion.');}
+ if(entry){set('hero-kicker','COOK WITH STIR');set('hero-title','Cook something.');set('hero-copy','Your voice-guided cooking companion');}
  else if(imported){set('hero-kicker','GUIDED COOK');set('hero-title','Your kitchen.');set('hero-copy','Follow the current step, with your source beside it.');}
  else {set('hero-kicker','SAMPLE COOK');set('hero-title','Shakshuka.');set('hero-copy','Tomatoes, capsicum and eggs in one pan.');}
  show('hero-art',!entry&&!imported);
@@ -714,6 +714,11 @@ function mountEditorialCarousel(){
  document.addEventListener('visibilitychange',schedule);
  motion.addEventListener('change',()=>{if(motion.matches){playing=false;reflect();}schedule();});
  new MutationObserver(()=>{if(entry!==isEntry()){entry=isEntry();schedule();}}).observe(document.body,{attributes:true,attributeFilter:['data-cook','data-imported']});
+ // Decorative, once per page load. An interaction never waits for animation or media.
+ if(!motion.matches&&isEntry()){
+  $('hero').classList.add('stir-intro-once');
+  setTimeout(()=>$('hero').classList.remove('stir-intro-once'),1000);
+ }
  reflect();schedule();
 }
 mountEditorialCarousel();
