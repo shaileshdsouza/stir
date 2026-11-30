@@ -63,14 +63,34 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
  }
  setInterval(tick,250);
  function fillPhoto(target,text){
-  target.replaceChildren();const photo=knownIngredientPhoto(text)??session.photos.get(text);
+  const photo=knownIngredientPhoto(text)??session.photos.get(text);
+  const imageKey=photo?.src??'';
+  if(target.dataset.photoShown===imageKey)return;
+  target.dataset.photoShown=imageKey;target.replaceChildren();
   target.hidden=!photo;
   if(!photo)return;
-  const img=add(target,'img');img.src=photo.src;img.alt=photo.alt;img.width=48;img.height=48;img.loading='lazy';
-  img.onerror=()=>{target.hidden=true;};
-  const credits=add(target,'figcaption');credits.className='ingredient-credit';
-  link(credits,'Credit',photo.source);
-  if(credits.lastElementChild){credits.lastElementChild.title=photo.credit+(photo.licenseName?' · '+photo.licenseName:'');credits.lastElementChild.setAttribute('aria-label','Photo credit: '+credits.lastElementChild.title);}
+  const control=add(target,'div');control.className='ingredient-photo-control';
+  const trigger=add(control,'button');trigger.type='button';trigger.className='ingredient-photo-trigger';
+  trigger.setAttribute('aria-label','View photo and credit for '+photo.title);
+  trigger.setAttribute('aria-expanded','false');
+  const thumbnail=add(trigger,'img');thumbnail.src=photo.src;thumbnail.alt=photo.alt;thumbnail.width=48;thumbnail.height=48;thumbnail.loading='lazy';
+  thumbnail.onerror=()=>{target.hidden=true;};
+  const detail=add(control,'div');detail.className='ingredient-photo-detail';detail.hidden=true;
+  const larger=add(detail,'img');larger.alt=photo.alt;
+  const credits=add(detail,'p',photo.credit+(photo.licenseName?' · '+photo.licenseName:''));credits.className='ingredient-credit';
+  link(detail,'Photo source',photo.source);
+  let pinned=false, pointerInside=false;
+  const open=value=>{
+   if(value&&!larger.getAttribute('src'))larger.src=photo.src;
+   detail.hidden=!value;trigger.setAttribute('aria-expanded',String(value));
+  };
+  control.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'){pointerInside=true;open(true);}});
+  control.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){pointerInside=false;if(!pinned&&!control.contains(document.activeElement))open(false);}});
+  control.addEventListener('focusin',e=>{if(e.target!==trigger||trigger.matches(':focus-visible'))open(true);});
+  control.addEventListener('focusout',e=>{if(!control.contains(e.relatedTarget)){pinned=false;if(!pointerInside)open(false);}});
+  trigger.onclick=()=>{pinned=!pinned;open(pinned);};
+  control.onkeydown=e=>{if(e.key==='Escape'&&!detail.hidden){e.preventDefault();pinned=false;trigger.focus();open(false);}};
+
  }
  function dishPhoto(parent,r){
   const pic=getPreviewPhoto?.(r);

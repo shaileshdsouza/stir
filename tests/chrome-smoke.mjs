@@ -213,6 +213,17 @@ try{
    assert.equal(await go('return $("import-recipe-title").textContent==="Check your ingredients"&&d.querySelectorAll(".import-ingredient-checklist input").length===12&&!!$("begin-import-cook")&&!$("import-step-title")&&!show("import-talk")'),true);
    assert.match(await go('return d.querySelector(".import-ingredient-checklist").textContent'),/sausage/i);
    assert.equal(await go('return !!d.querySelector(".import-prep-header .import-dish-photo img")'),true);
+   const photoSel='.import-ingredient-checklist .ingredient-photo-trigger';
+   const point=await go('const p=d.querySelector('+JSON.stringify(photoSel)+');p.scrollIntoView({block:"center"});const q=p.getBoundingClientRect();return [q.x+q.width/2,q.y+q.height/2]');
+   assert.equal(await go('return d.querySelector(".import-ingredient-checklist .ingredient-photo-detail").hidden'),true);
+   await cmd('Input.dispatchMouseEvent',{type:'mouseMoved',x:point[0],y:point[1]});
+   assert.equal(await go('const p=d.querySelector(".import-ingredient-checklist .ingredient-photo-detail");return !p.hidden&&p.textContent.includes("Photo source")&&p.querySelector("img").getBoundingClientRect().width>43'),true);
+   await cmd('Input.dispatchMouseEvent',{type:'mouseMoved',x:4,y:4});
+   assert.equal(await go('return d.querySelector(".import-ingredient-checklist .ingredient-photo-detail").hidden'),true);
+   await go('click('+JSON.stringify(photoSel)+')');
+   assert.equal(await go('return !d.querySelector(".import-ingredient-checklist .ingredient-photo-detail").hidden'),true);
+   await go('click('+JSON.stringify(photoSel)+')');
+   assert.equal(await go('return d.querySelector(".import-ingredient-checklist .ingredient-photo-detail").hidden'),true);
    await screenshot('prep-'+width);
    await clickAt('#begin-import-cook');
    assert.equal(await go('return !show("stir-sidebar")&&!show("cook-strip")&&show("import-talk")&&$("import-voice-state").textContent==="Mic off"&&!$("start-import-cook")'),true);
