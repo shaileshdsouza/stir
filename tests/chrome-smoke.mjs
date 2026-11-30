@@ -120,8 +120,8 @@ try{
   assert.equal(await go('return [...d.querySelectorAll(".recipe-example img")].every(x=>x.complete&&x.naturalWidth>0)'),true);
   assert.equal(await go('return !$("try-sample").getBoundingClientRect().height'),true);
   const checkRails=async()=>{
-   const rails=await go('const a=d.querySelector(".mast .brand").getBoundingClientRect(),b=$("import-pane").getBoundingClientRect(),c=$("open-test-tools").getBoundingClientRect();return [a.left,b.left,b.right,c.right]');
-   assert.ok(Math.abs(rails[0]-rails[1])<2&&Math.abs(rails[2]-rails[3])<2,JSON.stringify(rails));
+   const rails=await go('const a=d.querySelector(".mast .brand").getBoundingClientRect(),b=$("import-pane").getBoundingClientRect();return [a.left,b.left]');
+   assert.ok(Math.abs(rails[0]-rails[1])<2,JSON.stringify(rails));
   };
   await checkRails();await screenshot('desktop');
   assert.equal(await go('click("#open-test-tools");return $("test-tools").open&&$("usage").open'),true);
@@ -207,6 +207,30 @@ try{
   assert.equal(await go('return window.__micCalls'),2);
   assert.equal(errs.length,0,JSON.stringify(errs));
   console.log('Browser mock: Free attempted first, paid offered only after provider quota response, decline did nothing, explicit paid opt-in preserved the recipe step.');
+ }else if(process.env.STIR_SMOKE_TIMER_OFFER){
+  assert.equal(await go('return $("open-test-tools").hidden&&!$("test-tools").open'),true);
+  await cmd('Input.dispatchKeyEvent',{type:'keyDown',code:'Period',key:'>',modifiers:9});
+  await cmd('Input.dispatchKeyEvent',{type:'keyUp',code:'Period',key:'>',modifiers:9});
+  assert.equal(await go('return $("test-tools").open'),true);
+  await go('click("#close-test-tools")');
+  await go('click(".recipe-example[data-url*=youtube]")');
+  for(let i=0;i<70;i++){if(await go('return !!$("start-import-cook")'))break;await sleep(100);}
+  await go('click("#start-import-cook");click("#begin-import-cook");click("#import-voice-toggle")');
+  async function listen(){
+   for(let i=0;i<30;i++){if(await go('return $("import-voice-state").textContent==="Listening"&&window.__speech.length>0'))return;await sleep(100);}
+   assert.fail(await go('return $("import-voice-state").textContent'));
+  }
+  const say=async t=>{await listen();await go('window.__voice('+JSON.stringify(t)+')');await sleep(350);};
+  await listen();
+  assert.match(await go('return window.__speech.join(" ")'),/Sausage in the pan\?.*5-minute timer/);
+  assert.equal(await go('return $("import-timer").hidden'),true);
+  await say('not yet');assert.equal(await go('return $("import-timer").hidden'),true);
+  await say('yes');assert.equal(await go('return $("import-timer").hidden'),true);
+  await say('repeat');await say("I'm ready");
+  assert.equal(await go('return !$("import-timer").hidden'),true);
+  assert.match(await go('return $("import-timer").textContent'),/0[45]:/);
+  assert.equal(errs.length,0,JSON.stringify(errs));
+  console.log('Local keyboard tools and browser-speech timer readiness checked: ask aloud, no timer on initial/decline or stale yes, start only after a renewed affirmative.');
  }else if(process.env.STIR_SMOKE_RECIPE_FINISH){
   for(const width of [1240,390]){
    await sleep(1550);
@@ -224,6 +248,10 @@ try{
    assert.match(await go('return d.querySelector(".active-step-visual").textContent'),/Play step chapter/);
    if(process.env.STIR_SMOKE_FOLLOW_PLAYER)await sleep(100);
    assert.equal(await go('return d.querySelector(".guided-step-grid").firstElementChild.matches(".active-step-visual")'),true);
+   const voicePosition=await go('const v=$("import-voice-toggle"),m=d.querySelector(".active-step-visual");return {quick:v.parentElement.matches(".cook-voice-quick"),top:v.getBoundingClientRect().top,mediaTop:m.getBoundingClientRect().top,mediaRight:m.getBoundingClientRect().right,voiceLeft:v.getBoundingClientRect().left}');
+   assert.equal(voicePosition.quick,true);
+   if(width===390)assert.ok(voicePosition.top<voicePosition.mediaTop&&voicePosition.top<844,JSON.stringify(voicePosition));
+   else assert.ok(voicePosition.voiceLeft>voicePosition.mediaRight&&voicePosition.top<844,JSON.stringify(voicePosition));
    assert.equal(await go('return !d.querySelector(".active-step-visual .step-player > .step-video-tools")&&!!d.querySelector(".step-video-tools button")'),true);
    assert.match(await go('return d.querySelector(".active-step-visual iframe").src'),/start=103&end=145/);
    await go('click(".import-persistent-controls button:last-child")');

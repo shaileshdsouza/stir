@@ -11,7 +11,9 @@ export function youtubeId(value){
 }
 export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onStep,onEnded,getPreviewPhoto}={}){
  const root=$('import-output'),status=$('import-status'),form=$('import-form'),talk=$('import-talk');
- const session={recipe:null,index:0,timer:null,photos:new Map(),started:false,prepping:false,checked:new Set(),dry:false,done:false,followVideo:false,heardTips:new Set()};
+ const voiceActions=talk?.querySelector('.actions'),voicePrimary=$('import-voice-toggle'),voiceState=$('import-voice-state');
+ const restoreVoice=()=>{if(voicePrimary&&voiceState&&voiceActions&&!voiceActions.contains(voicePrimary))voiceActions.prepend(voicePrimary,voiceState);};
+ const session={recipe:null,index:0,timer:null,photos:new Map(),started:false,prepping:false,checked:new Set(),dry:false,done:false,followVideo:false,timerOffer:null,heardTips:new Set()};
  let playStep=null, stopStep=null, pauseStep=null, sourceAdvice=null, activeVideo=null;
  let serial=0,analysisEnabled=false;
  function link(box,title,value){
@@ -54,6 +56,12 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
   };
  }
  function projection(){return session.timer?countdown(session.timer.deadline):null;}
+ function pendingTimer(){
+  return Boolean(session.started&&!session.done&&!session.timer&&session.timerOffer?.step===session.index&&Date.now()<session.timerOffer.until);
+ }
+ function timerDuration(seconds){
+  return seconds%60===0?seconds/60+'-minute':seconds+'-second';
+ }
  function tick(){
   const t=session.timer;if(!t)return;const remaining=projection();const clock=$('import-timer');
   if(!remaining)return;
@@ -144,7 +152,7 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
   const previous=root.querySelector(':scope > .active-import-step:not(.import-finish)');
   const keep=Boolean(previous&&session.started&&!session.done&&session.followVideo&&clipNow?.kind==='publisher'&&activeVideo?.ready&&activeVideo.id===youtubeId(videoNow?.url));
   if(!keep){stopStep?.();activeVideo=null;}
-  if(talk&&root.contains(talk))root.after(talk);
+  restoreVoice();if(talk&&root.contains(talk))root.after(talk);
   for(const node of [...root.children])if(!keep||node!==previous)node.remove();
   playStep=null;stopStep=null;pauseStep=null;sourceAdvice=null;
   const header=add(root,'header');header.className=session.started?'import-cook-header':session.prepping?'import-prep-header':'recipe-preview-header';
@@ -220,6 +228,9 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
   const stepTitle=add(section,'h3',step.title??'Step '+(session.index+1));stepTitle.id='import-step-title';stepTitle.tabIndex=-1;
   const body=add(section,'div');body.className='guided-step-grid';
   const sourceVisual=add(body,'aside');sourceVisual.className='active-step-visual';
+  const quickVoice=add(body,'div');quickVoice.className='cook-voice-quick';
+  if(voicePrimary&&voiceState)quickVoice.append(voicePrimary,voiceState);
+  add(quickVoice,'p','Ask a cooking question or say “next step”.').className='fine';
   const instruction=add(body,'div');instruction.className='import-step-instruction';
   const clockFeedback=add(instruction,'p');clockFeedback.id='import-cook-feedback';clockFeedback.className='sr-only';clockFeedback.setAttribute('role','status');
   const words=step.text.match(/^.{1,110}?(?:[.!?](?=\s|$)|$)/u)?.[0];
@@ -254,6 +265,7 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
   dryLabel.append(' Dry run: simulated timings');dry.onchange=()=>{session.dry=dry.checked;};
   if(keep){
    const oldBody=previous.querySelector('.guided-step-grid'),oldAside=oldBody.querySelector('.active-step-visual');
+   oldBody.querySelector('.cook-voice-quick').replaceWith(quickVoice);
    oldBody.querySelector('.import-step-instruction').replaceWith(instruction);
    previous.firstElementChild.replaceWith(section.firstElementChild);
    previous.querySelector('#import-step-title').replaceWith(stepTitle);
@@ -291,27 +303,30 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
   status.textContent='';
  }
  function resetRecipe(){
-  ++serial;stopStep?.();if(talk&&root.contains(talk))root.after(talk);
-  Object.assign(session,{recipe:null,index:0,timer:null,started:false,prepping:false,done:false,followVideo:false});session.checked.clear();session.photos.clear();session.heardTips.clear();
+  ++serial;stopStep?.();restoreVoice();if(talk&&root.contains(talk))root.after(talk);
+  Object.assign(session,{recipe:null,index:0,timer:null,started:false,prepping:false,done:false,followVideo:false,timerOffer:null});session.checked.clear();session.photos.clear();session.heardTips.clear();
   root.replaceChildren();activeVideo=null;root.hidden=true;status.hidden=true;onClear?.();$('import-url')?.focus();
  }
  function finishCook(){
-  session.timer=null;onTimer?.(null,false);session.done=true;session.followVideo=false;showRecipe(session.recipe);onEnded?.();$('import-finish-title')?.focus();
+  session.timer=null;session.timerOffer=null;onTimer?.(null,false);session.done=true;session.followVideo=false;showRecipe(session.recipe);onEnded?.();$('import-finish-title')?.focus();
  }
  function move(direction){const before=session.index;say(command(direction));if(before!==session.index)$('import-step-title')?.focus();}
  function say(text){if(text){const feedback=$('import-cook-feedback');if(session.started&&feedback)feedback.textContent=text;else status.textContent=text;speak?.(text);}}
  function command(raw,{locale}={}){
   if(!session.recipe||!session.started||session.done)return null;
-  const t=String(raw).trim().toLowerCase().replace(/[.!?]+$/,''),r=session.recipe;
-  if(/^(next|next step|आगे|अगला कदम|ಮುಂದೆ)$/.test(t)){if(session.index<r.steps.length-1){session.index++;showRecipe(r);}else return 'This is the last step. Select Finish cook when you are done.';}
-  else if(/^(previous|previous step|back)$/.test(t)){if(session.index>0){session.index--;showRecipe(r);}else return 'This is the first step.';}
+  const utterance=String(raw).trim(),t=utterance.toLowerCase().replace(/[.!?]+$/,''),r=session.recipe;
+  const confirm=!utterance.endsWith('?')&&/^(?:confirm timer|yes|yeah|yep|ready|i(?:’|'| a)m ready|go ahead|yes[, ]+(?:i(?:’|'| a)m ready|go ahead)|हाँ|हां|तैयार|ಹೌದು|ಸಿದ್ಧ)$/iu.test(t);
+  if(confirm&&!pendingTimer())return null;
+  if(pendingTimer()&&/^(?:no|not yet|wait|hold off|no thanks|नहीं|ಇಲ್ಲ)$/iu.test(t)){session.timerOffer=null;return 'Okay, I’ll leave the timer off for now.';}
+  if(/^(next|next step|आगे|अगला कदम|ಮುಂದೆ)$/.test(t)){if(session.index<r.steps.length-1){session.timerOffer=null;session.index++;showRecipe(r);}else return 'This is the last step. Select Finish cook when you are done.';}
+  else if(/^(previous|previous step|back)$/.test(t)){if(session.index>0){session.timerOffer=null;session.index--;showRecipe(r);}else return 'This is the first step.';}
   else if(/\b(?:time|minutes|seconds|long).*(?:left|remaining)\b|^time left$/.test(t)){return projection()?.spoken??'No timer is running.';}
-  else if(/^(timer|start (?:the )?timer|set (?:the )?timer)$/.test(t)){
+  else if(confirm||/^(timer|start (?:the )?timer|set (?:the )?timer)$/.test(t)){
    if(session.timer)return 'A timer is already running; it has not been restarted.';
    const seconds=r.steps[session.index].seconds;
    if(!seconds)return 'There is no suggested timer for this step.';
    const deadline=createCountdownDeadline(seconds,{dry:session.dry});if(deadline===null)return 'This timer is unavailable.';
-   session.timer={deadline,dry:session.dry,locale};if($('import-dry'))$('import-dry').disabled=true;
+   session.timerOffer=null;session.timer={deadline,dry:session.dry,locale};if($('import-dry'))$('import-dry').disabled=true;
    tick();return (session.dry?'Dry run timer: ':'Recipe timer started. ')+(projection()?.spoken??'');
   }else if(/\b(?:ingredients|how much)\b/.test(t))return 'Source ingredients: '+r.ingredients.slice(0,12).map(x=>x.text).join('; ')+'.';
   else if(/^(?:tip|kitchen tip)$/.test(t))return r.steps[session.index].tip??'There is no prepared tip for this step.';
@@ -323,11 +338,14 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
   else if(!/^(repeat|what now|दोहराओ|ಮತ್ತೆ ಹೇಳಿ)$/.test(t))return null;
   const step=r.steps[session.index];const parts=[step.title,step.text];
   if(step.tip&&!session.heardTips.has(session.index)){session.heardTips.add(session.index);parts.push('Kitchen tip: '+step.tip);}
-  if(step.seconds&&!session.timer)parts.push((step.timerCue??'Ready to start timing?')+' Say start timer when you’re ready.');
+  if(step.seconds&&!session.timer){
+   session.timerOffer={step:session.index,until:Date.now()+90000};
+   parts.push((step.timerCue??'Ready to start timing?')+' I can start the '+timerDuration(step.seconds)+' timer when you’re ready.');
+  }
   return parts.filter(Boolean).join(' ');
  }
  function enter(recipe){
-  session.recipe=recipe;session.index=0;session.started=false;session.prepping=false;session.done=false;session.followVideo=false;session.heardTips.clear();session.checked.clear();session.dry=false;session.photos.clear();onTimer?.(null,false);
+  session.recipe=recipe;session.index=0;session.started=false;session.prepping=false;session.done=false;session.followVideo=false;session.timerOffer=null;session.heardTips.clear();session.checked.clear();session.dry=false;session.photos.clear();onTimer?.(null,false);
   root.hidden=false;showRecipe(recipe);onImported?.();discover(recipe);$('import-recipe-title')?.focus();
  }
  function offerAnalysis(video,requestSerial){
@@ -376,7 +394,7 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
   }catch(e){if(serial===current)status.textContent=e.message;}
   finally{if(serial===current)btn.disabled=false;}
  };
- return {get active(){return !!session.recipe;},get started(){return session.started&&!session.done;},get prepping(){return session.prepping;},command,
+ return {get active(){return !!session.recipe;},get started(){return session.started&&!session.done;},get prepping(){return session.prepping;},get hasPendingTimer(){return pendingTimer();},command,
  showBeyondSource(){if(sourceAdvice){sourceAdvice.hidden=false;sourceAdvice.textContent='Stir suggestion · not from the video. The cook remains on this step.';}pauseStep?.();},
  context(){const r=session.recipe;if(!r)return null;const step=r.steps[session.index];return {source:r.sourceKind,step:session.index+1,title:step.title,instruction:step.text,ingredients:r.ingredients.slice(0,24).map(x=>x.text)};},
  setAnalysisEnabled:v=>{analysisEnabled=v===true;}};

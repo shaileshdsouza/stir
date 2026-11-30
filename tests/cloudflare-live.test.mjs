@@ -198,3 +198,22 @@ test('public read-only voice status resumes the signed browser count without pro
  assert.equal((await (await get(cookie)).json()).voiceSessionsRemaining,3);
  assert.equal(calls,2);
 });
+
+test('hosted timer readiness requires an active offer and a literal matching affirmative',async()=>{
+ const {confirmedHostedAction}=await import('../app/live.mjs');
+ const active={allowImportedTimerConfirmation:true};
+ for(const phrase of ['yes','Yeah.','I’m ready','Go ahead','हाँ','ಹೌದು'])assert.equal(confirmedHostedAction('confirm timer',phrase,active),'confirm timer',phrase);
+ assert.equal(confirmedHostedAction('yes','Yes.',active),'confirm timer');
+ assert.equal(confirmedHostedAction('ready','yes',active),null);
+ for(const phrase of [undefined,'yes?','I didn’t say yes','no','not yet','ready for the next step','yes, what time is it'])assert.equal(confirmedHostedAction('confirm timer',phrase,active),null,phrase);
+ assert.equal(confirmedHostedAction('confirm timer','yes'),null);
+});
+
+test('import narration translates to the chosen startup language without changing Auto for later turns',async()=>{
+ const {LiveVoice}=await import('../app/live.mjs');
+ const live=new LiveVoice({language:'auto'}),sent=[];
+ live.active=true;live.ready=true;live.send=x=>{sent.push(x);return true;};
+ assert.equal(live.cueSetup('Is the sauce bubbling?','imported recipe step',{language:'हिन्दी'}),true);
+ assert.match(sent[0].realtimeInput.text,/in हिन्दी.*Is the sauce bubbling\?/);
+ assert.equal(live.language,'auto');live.close();
+});
