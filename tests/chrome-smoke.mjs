@@ -147,6 +147,7 @@ try{
   assert.equal(await go('return show("import-paid-backup")'),false);
   await go('click("#import-voice-toggle")');
   for(let i=0;i<50;i++){if(await go('return show("import-paid-backup")'))break;await sleep(100);}
+  assert.equal(await go('return show("import-paid-backup")'),true);
   assert.deepEqual(await go('return window.__paidCalls'),[['free',false]]);
   const step=await go('return $("import-step-title").textContent');
   await go('window.__allow=false;click("#import-paid-backup")');
