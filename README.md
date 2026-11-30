@@ -66,3 +66,19 @@ but the attempt still counts against the global abuse guard. If a credential
 was issued, a subsequent disconnect may still count. Guided Cook and typing
 remain usable without Gemini. Prompt restrictions reduce off-topic use, but
 cannot prevent Google receiving off-topic audio before the model interprets it.
+
+### Paid voice backup is off by default
+
+If the Free project returns a confirmed Google quota error, the hosted guide
+can offer a separately opted-in paid Gemini voice session. The same cooking
+step and local timers stay running. Stir never automatically switches or
+retries on a paid key, and a generic outage does not trigger the offer.
+The demo can allocate at most three paid starts (including rejected attempts),
+up to three minutes per credential; these are not limits on cook length.
+The Google project’s own spend cap is separate; it may not stop in-flight usage.
+
+To activate only after confirming the dedicated Google project’s billing and
+spending controls, set `STIR_HOSTED_GEMINI_PAID_BACKUP_API_KEY` as an
+encrypted runtime Secret and set `STIR_HOSTED_PAID_BACKUP_ENABLED` to `1`.
+The verified Free key stays in its existing secret. No paid credentials are
+needed for either the hosted Guide or the keyless Docker evaluation path.

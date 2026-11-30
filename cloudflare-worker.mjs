@@ -1,4 +1,4 @@
-import {hostedVoice,liveMetadata,hostedToken} from './cloudflare-live.mjs';
+import {hostedVoice,liveMetadata,hostedToken,paidEnabled} from './cloudflare-live.mjs';
 export {StirVoiceQuota} from './cloudflare-live.mjs';
 import {examples,video} from './cloudflare-examples.mjs';
 import {classifyRecipeSource} from './app/import-model.mjs';
@@ -32,7 +32,7 @@ function importExample(raw){
 }
 export default {async fetch(request,env){
  const u=new URL(request.url),p=u.pathname,method=request.method;
- if(p==='/api/status'&&method==='GET'){const free=hostedVoice(env);return json(200,{gemini:free,profiles:{free,paid:false},model:null,models:[],version:null,...(free?liveMetadata:{}),hostedGemini:free,videoAnalysis:false,timerVoicePacks:[],build:'video-guide',preview:'cloudflare-supported-examples'});}
+ if(p==='/api/status'&&method==='GET'){const free=hostedVoice(env);return json(200,{gemini:free,profiles:{free,paid:false},model:null,models:[],version:null,...(free?liveMetadata:{}),hostedGemini:free,paidBackupAvailable:free&&paidEnabled(env),videoAnalysis:false,timerVoicePacks:[],build:'video-guide',preview:'cloudflare-supported-examples'});}
  if(p==='/api/video-analysis'||(p==='/api/token'&&!hostedVoice(env)))return json(403,{error:'This option is not available on the hosted preview.'});
  if(p==='/api/import'||p==='/api/ingredient-photos'||p==='/api/token'){
   if(method!=='POST'||request.headers.get('origin')!==u.origin||request.headers.get('sec-fetch-site')==='cross-site'||!/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type')??''))return json(403,{error:'Use the Stir preview on this origin.'});

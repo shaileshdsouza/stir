@@ -133,10 +133,11 @@ $('close-test-tools').onclick=()=>testing.close();
 const liveButton=$('live'), usage=createUsage(paintUsage), trace=createTrace(paintTrace);
 const modelControl=$('live-model');
 const cookId=crypto.randomUUID();
-let available={free:false,paid:false}, lockedProfile=null, liveConfig={}, hostedRemaining=null, hostedBlocked=false;
+let available={free:false,paid:false}, lockedProfile=null, liveConfig={}, hostedRemaining=null, hostedBlocked=false, hostedPaidOffered=false;
 const profileControl=$('profile');
 function paintProfile(){
- const chosen=lockedProfile??profileControl.value;
+ const chosen=(liveConfig.hosted?'free':lockedProfile)??profileControl.value;
+ show('import-paid-backup',liveConfig.hosted===true&&hostedPaidOffered&&!live?.active&&hostedRemaining!==0);
  set('import-voice-notice',available.free?'Voice is optional. Talk to Stir uses Gemini Live on the configured project.':'Voice is optional. Talk to Stir uses your browser’s speech service.');
  profileControl.disabled=true;
  if(liveConfig.hosted){
@@ -203,7 +204,7 @@ $('import-voice-toggle').onclick=()=>{
  if(!imports.started)return;
  if(live?.active){live.close();return;}
  if(browser.active){browser.stop();return;}
- if(available.free&&!hostedBlocked&&hostedRemaining!==0){startLive();return;}
+ if(available.free&&!hostedBlocked&&!hostedPaidOffered&&hostedRemaining!==0){startLive();return;}
  if(browser.supported){pendingSetupPrompt=imports.command('repeat');browser.start();}
  else {setImportedVoiceStatus('Voice unavailable in this browser',false);typing=true;paint();focusHere('typed');}
 };
@@ -547,16 +548,19 @@ $('detail').onchange=e=>run('detail',{value:e.target.value});
 $('mic').onclick=()=>{if(browser.active)browser.stop();else if(!live?.active)browser.start();};
 $('interrupt').onclick=()=>browser.interrupt();
 liveButton.onclick=()=>{if(live?.active)live.close();else startLive();};
-function startLive(){
- const profile='free';
- if(!available[profile]||live?.active||(imports.active&&!imports.started))return;
+$('import-paid-backup').onclick=()=>startLive('paid');
+function startLive(profile='free'){
+ const backup=profile==='paid';
+ if((backup?(!liveConfig.hosted||!hostedPaidOffered):!available.free)||live?.active||(imports.active&&!imports.started))return;
  if(liveConfig.hosted){
   if(hostedRemaining===0||hostedBlocked)return;
-  if(!window.confirm('Start one of your two 3-minute Gemini Live preview sessions? Your microphone audio is sent to Google on its Free tier and may be used to improve Google’s products. Don’t share sensitive information. You can use Guided Cook without Gemini.'))return;
+  const consent=backup?'Start a short paid backup voice session? It uses Stir’s limited demo credits, not yours. Audio goes to Google. Guided Cook and the recipe timer stay available when the voice session ends.':'Start one of your two 3-minute Gemini Live preview sessions? Your microphone audio is sent to Google on its Free tier and may be used to improve Google’s products. Don’t share sensitive information. You can use Guided Cook without Gemini.';
+  if(!window.confirm(consent))return;
+  hostedPaidOffered=false;
  }
  lockedProfile=profile;paintProfile();
  browser.stop();
- live=new LiveVoice({usage,profile,cookId,liveConfig:{...liveConfig,model:liveConfig.hosted?liveConfig.model:modelControl.value},trace,onSessionQuota:n=>{if(Number.isInteger(n)&&n>=0&&n<=2){hostedRemaining=n;paintProfile();}},onReady:()=>{paintProfile();if(voiceSetting()==='auto'){set('reply','Speak in the language you prefer. I’ll follow each turn.');return;}if(imports.active){const first=imports.command('repeat');if(first&&!live.cueSetup(first,'imported recipe step'))localAlert(first,'local prepared narration');return;}const q=timerConfirmation(state);const coach=stepCoaching(state,voiceLanguage());const cue=setupPrompt(state)?.id==='appliance'?buildNarration(state,voiceLanguage()).intro:setupPrompt(state)?.line??coach?.text;if(q&&cue)activeTimerPrompt=q.id;if(cue)localAlert(cue,'local prepared narration');},language:liveLanguage(),detail:'teach',toneEnabled:()=>$('connection-tones').checked,onDiagnostic:recordTransport,onFeedback:(phase,info)=>{if(liveConfig.hosted&&['hosted-browser','hosted-network','hosted-pilot'].includes(info?.kind)){hostedBlocked=true;if(info.kind==='hosted-browser')hostedRemaining=0;paintProfile();}voiceFeedback(phase,info);},onStatus:(msg,active,speaking)=>{voiceStatus(msg,active,speaking);paintProfile();},onHeard:t=>{lastActivity=Date.now();set('heard','You: '+t);show('heard',true);},onReply:t=>{if(!localSpeaking)set('reply',t);},onCommand:(t,meta)=>liveConfig.hosted?hostedCommand(t,meta):runText(t,{cloud:true})});live.start();
+ live=new LiveVoice({usage,profile,cookId,liveConfig:{...liveConfig,model:liveConfig.hosted?liveConfig.model:modelControl.value},trace,onSessionQuota:n=>{if(Number.isInteger(n)&&n>=0&&n<=2){hostedRemaining=n;paintProfile();}},onReady:()=>{paintProfile();if(voiceSetting()==='auto'){set('reply','Speak in the language you prefer. I’ll follow each turn.');return;}if(imports.active){const first=imports.command('repeat');if(first&&!live.cueSetup(first,'imported recipe step'))localAlert(first,'local prepared narration');return;}const q=timerConfirmation(state);const coach=stepCoaching(state,voiceLanguage());const cue=setupPrompt(state)?.id==='appliance'?buildNarration(state,voiceLanguage()).intro:setupPrompt(state)?.line??coach?.text;if(q&&cue)activeTimerPrompt=q.id;if(cue)localAlert(cue,'local prepared narration');},language:liveLanguage(),detail:'teach',toneEnabled:()=>$('connection-tones').checked,onDiagnostic:recordTransport,onFeedback:(phase,info)=>{if(liveConfig.hosted&&info?.kind==='hosted-free-quota'){hostedPaidOffered=true;paintProfile();}if(liveConfig.hosted&&['hosted-browser','hosted-network','hosted-pilot'].includes(info?.kind)){hostedBlocked=true;if(info.kind==='hosted-browser')hostedRemaining=0;paintProfile();}voiceFeedback(phase,info);},onStatus:(msg,active,speaking)=>{voiceStatus(msg,active,speaking);paintProfile();},onHeard:t=>{lastActivity=Date.now();set('heard','You: '+t);show('heard',true);},onReply:t=>{if(!localSpeaking)set('reply',t);},onCommand:(t,meta)=>liveConfig.hosted?hostedCommand(t,meta):runText(t,{cloud:true})});live.start();
 };
 function pause(){if(live?.active)live.close('Gemini paused because you left this tab.','visibility pause');if(browser.active)browser.stop('Microphone paused because you left this tab.');}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();else paintTimers(Date.now());});window.addEventListener('pagehide',pause);

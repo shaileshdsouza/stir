@@ -24,5 +24,6 @@
         "StirVoiceQuota"
       ]
     }
-  ]
+  ],
+  "keep_vars": true
 }

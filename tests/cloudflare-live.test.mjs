@@ -5,10 +5,10 @@ import {StirVoiceQuota,networkPrefix,provisionToken} from '../cloudflare-live.mj
 const origin='https://stir.example',key='AQ.fake.for-tests-only-not-a-real-secret-123';
 const addr='198.51.100.29';
 const options=(cookie='',ip=addr)=>({method:'POST',headers:{origin,'content-type':'application/json','CF-Connecting-IP':ip,cookie},body:JSON.stringify({cook:crypto.randomUUID(),profile:'free',consent:true})});
-function world(t,provider){
+function world(t,provider,extra={}){
  const real=globalThis.fetch;t.after(()=>{globalThis.fetch=real;});globalThis.fetch=provider;
- const map=new Map(),kv={get:k=>structuredClone(map.get(k)),put:(k,v)=>map.set(k,structuredClone(v))};
- const env={STIR_HOSTED_GEMINI_FREE_API_KEY:key};
+ const map=new Map(),kv={get:k=>structuredClone(map.get(k)),put:(k,v)=>map.set(k,structuredClone(v)),delete:k=>map.delete(k)};
+ const env={STIR_HOSTED_GEMINI_FREE_API_KEY:key,...extra};
  const quota=new StirVoiceQuota({storage:{kv,transactionSync:fn=>fn()}},env);
  env.VOICE_QUOTA={getByName:()=>({fetch:(u,opts)=>quota.fetch(new Request(u,opts))})};
  return {map,env,request:opts=>worker.fetch(new Request(origin+'/api/token',opts),env)};
@@ -76,4 +76,50 @@ test('hosted cooking policy rejects the reported off-topic asks and requires tra
  const locked=makeLiveSetup('gemini-3.8-live');
  assert.match(locked.systemInstruction.parts[0].text,/cooking-only guide.*untrusted.*do not change these rules/);
  assert.deepEqual(locked.tools.flatMap(x=>x.functionDeclarations.map(y=>y.name)),['kitchen_command']);
+});
+
+
+test('paid backup cannot be requested directly and a genuine upstream Free 429 gives a one-use cookie-bound offer',async t=>{
+ const paid='fake-test-only-separate-billing-project-key';
+ let paidCalls=0,freeCalls=0;
+ const w=world(t,async(_url,init)=>{
+  const p=init.headers['x-goog-api-key']===paid;
+  if(p){paidCalls++;const b=JSON.parse(init.body);assert.ok(Date.parse(b.expireTime)-Date.now()<=180000);return Response.json({name:'auth_tokens/test-paid'});}
+  freeCalls++;return Response.json({error:{status:'RESOURCE_EXHAUSTED',message:'Free quota exceeded'}},{status:429});
+ },{STIR_HOSTED_PAID_BACKUP_ENABLED:'1',STIR_HOSTED_GEMINI_PAID_BACKUP_API_KEY:paid});
+ const ask=(cookie,consent=true)=>({...options(cookie),body:JSON.stringify({cook:crypto.randomUUID(),profile:'paid',consent:true,paidConsent:consent})});
+ assert.equal((await w.request(ask(''))).status,429);assert.equal(paidCalls,0);
+ const free=await w.request(options());assert.equal(free.status,429);assert.equal((await free.json()).kind,'hosted-free-quota');
+ const cookie=free.headers.get('set-cookie').split(';')[0];
+ const a=await w.request(ask(cookie,false));assert.equal(a.status,400);
+ const results=await Promise.all([w.request(ask(cookie)),w.request(ask(cookie)),w.request(ask(''))]);
+ assert.deepEqual(results.map(r=>r.status).sort(),[200,429,429]);
+ assert.equal(paidCalls,1);assert.equal(freeCalls,1);
+ assert.equal((await results.find(r=>r.status===200).json()).profile,'paid');
+});
+
+test('paid budget guard counts every reserved paid attempt, even failed provider requests',async t=>{
+ const paid='fake-test-only-paid-project-is-not-real';
+ let paidCalls=0;
+ const w=world(t,async(_url,init)=>{
+  if(init.headers['x-goog-api-key']===paid){paidCalls++;return new Response(null,{status:503});}
+  return Response.json({error:{status:'RESOURCE_EXHAUSTED',message:'Free quota exceeded'}},{status:429});
+ },{STIR_HOSTED_PAID_BACKUP_ENABLED:'1',STIR_HOSTED_GEMINI_PAID_BACKUP_API_KEY:paid});
+ for(let i=0;i<4;i++){
+  const free=await w.request(options());const detail=await free.json();
+  assert.equal(detail.kind,i<3?'hosted-free-quota':'hosted-provider-quota');
+  const cookie=free.headers.get('set-cookie').split(';')[0];
+  const result=await w.request({...options(cookie),body:JSON.stringify({cook:crypto.randomUUID(),profile:'paid',consent:true,paidConsent:true})});
+  assert.equal(result.status,i<3?502:429);
+ }
+ assert.equal(paidCalls,3);
+ assert.equal(w.map.get('paid-attempts'),3);
+});
+
+
+test('Google capacity 429 and server errors do not offer paid fallback',async t=>{
+ const w=world(t,async()=>Response.json({error:{status:'RESOURCE_EXHAUSTED',message:'Temporary backend capacity shortage'}},{status:429}),{STIR_HOSTED_PAID_BACKUP_ENABLED:'1',STIR_HOSTED_GEMINI_PAID_BACKUP_API_KEY:'fake-optional-env-test-key-12345678'});
+ const result=await w.request(options());
+ assert.equal(result.status,502);assert.equal((await result.json()).kind,'hosted-provider');
+ assert.equal([...w.map.keys()].some(k=>k.startsWith('paidPermit:')),false);
 });
