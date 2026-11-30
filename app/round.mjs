@@ -682,13 +682,13 @@ function mountEditorialCarousel(){
  const pad=n=>String(n).padStart(2,'0');
  const credit=$('stir-slide-credit');
  const motion=matchMedia('(prefers-reduced-motion: reduce)');
- const rotation=$('stir-rotation'), jump=$('stir-try'), announce=$('stir-slide-announcement');
- let index=0, requestedIndex=0, navigation=0, playing=!motion.matches, hovering=false, focusInside=false, timer;
+ const rotation=$('stir-rotation'), replay=$('stir-replay'), jump=$('stir-try'), announce=$('stir-slide-announcement'), hero=$('hero');
+ let index=0, requestedIndex=0, navigation=0, playing=!motion.matches, hovering=false, focusInside=false, timer, storyTimer;
  const isEntry=()=>document.body.dataset.cook==='source'&&document.body.dataset.imported==='false';
  let entry=isEntry();
  const schedule=()=>{
   clearTimeout(timer);
-  if(playing&&!hovering&&!focusInside&&!document.hidden&&isEntry())
+  if(playing&&!hovering&&!focusInside&&!document.hidden&&isEntry()&&!hero.classList.contains('stir-intro-once'))
    timer=setTimeout(()=>{go(1,false);},10500);
  };
  function reflect(){
@@ -732,14 +732,27 @@ function mountEditorialCarousel(){
  carousel.addEventListener('focusin',()=>{focusInside=true;schedule();});
  carousel.addEventListener('focusout',event=>{if(!carousel.contains(event.relatedTarget)){focusInside=false;schedule();}});
  document.addEventListener('visibilitychange',schedule);
- motion.addEventListener('change',()=>{if(motion.matches){playing=false;reflect();}schedule();});
- new MutationObserver(()=>{if(entry!==isEntry()){entry=isEntry();schedule();}}).observe(document.body,{attributes:true,attributeFilter:['data-cook','data-imported']});
- // Decorative, once per page load. An interaction never waits for animation or media.
- if(!motion.matches&&isEntry()){
-  $('hero').classList.add('stir-intro-once');
-  setTimeout(()=>$('hero').classList.remove('stir-intro-once'),1000);
+ function endStory(){
+  clearTimeout(storyTimer);hero.classList.remove('stir-intro-once');schedule();
  }
- reflect();schedule();
+ function playStory(){
+  if(motion.matches||!isEntry())return;
+  clearTimeout(storyTimer);
+  // Reflow restarts the same decorative CSS story on explicit replay, leaving the form untouched.
+  hero.classList.remove('stir-intro-once');void hero.offsetWidth;
+  hero.classList.add('stir-intro-once');schedule();
+  storyTimer=setTimeout(endStory,2850);
+ }
+ function reflectMotion(){
+  replay.disabled=motion.matches;
+  replay.title=motion.matches?'Intro off in reduced motion':'';
+  if(motion.matches){playing=false;endStory();reflect();}
+  schedule();
+ }
+ replay.onclick=playStory;
+ motion.addEventListener('change',reflectMotion);
+ new MutationObserver(()=>{if(entry!==isEntry()){entry=isEntry();if(!entry)endStory();else schedule();}}).observe(document.body,{attributes:true,attributeFilter:['data-cook','data-imported']});
+ reflectMotion();playStory();reflect();schedule();
 }
 mountEditorialCarousel();
 for(const b of document.querySelectorAll('.example-import'))b.onclick=()=>{

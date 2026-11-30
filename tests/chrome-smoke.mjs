@@ -127,8 +127,26 @@ try{
   assert.equal(await go('return $("hero-copy").textContent'),'Your voice-guided cooking companion');
   assert.equal(await go('return $("hero-title").tagName'),'H1');
   assert.equal(await go('return $("import-submit").disabled'),false);
-  for(let i=0;i<30&&(await go('return $("hero").classList.contains("stir-intro-once")'));i++)await sleep(50);
+  assert.equal(await go('return $("import-submit").getAttribute("aria-label")'),'Open recipe');
+  await viewport(1240,900);
+  await go('click("#stir-replay");return true');
+  await sleep(160);
+  const entrance=await go('return {wave:Number(getComputedStyle(d.querySelector(".stir-intro-wave")).opacity),words:Number(getComputedStyle($("hero-copy")).opacity),food:Number(getComputedStyle(d.querySelector(".stir-slide.is-current")).opacity),form:!$("import-submit").disabled}');
+  assert.ok(entrance.wave>.6&&entrance.words<.1&&entrance.food<.1&&entrance.form,JSON.stringify(entrance));
+  if(process.env.STIR_SCREENSHOT_BASE){
+   const shot=await cmd('Page.captureScreenshot',{format:'png',fromSurface:true});
+   await writeFile(process.env.STIR_SCREENSHOT_BASE+'-wave.png',Buffer.from(shot.data,'base64'));
+  }
+  await sleep(900);
+  const promise=await go('return {words:Number(getComputedStyle($("hero-copy")).opacity),food:Number(getComputedStyle(d.querySelector(".stir-slide.is-current")).opacity)}');
+  assert.ok(promise.words>.48&&promise.food<.1,JSON.stringify(promise));
+  if(process.env.STIR_SCREENSHOT_BASE){
+   const shot=await cmd('Page.captureScreenshot',{format:'png',fromSurface:true});
+   await writeFile(process.env.STIR_SCREENSHOT_BASE+'-promise.png',Buffer.from(shot.data,'base64'));
+  }
+  for(let i=0;i<70&&(await go('return $("hero").classList.contains("stir-intro-once")'));i++)await sleep(50);
   assert.equal(await go('return $("hero").classList.contains("stir-intro-once")'),false);
+  assert.equal(await go('return getComputedStyle($("hero-title")).color'),'rgb(255, 249, 244)');
   assert.equal(await go('return $("stir-slide-name").textContent'),'Shakshuka');
   assert.equal(await go('return $("stir-try").dataset.url'),'https://www.youtube.com/watch?v=QOUd3lvuhMM');
   for(const [suffix,w,h] of [['desktop',1240,900],['mobile',390,844],['compact',320,720]]){
@@ -156,6 +174,9 @@ try{
   assert.equal(await go('return $("stir-slide-credit").textContent'),'Jazz Guy · CC BY 4.0');
   await cmd('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   assert.equal(await go('return getComputedStyle(d.querySelector(".stir-slide")).transitionDuration'),'0s');
+  for(let i=0;i<10&&!(await go('return $("stir-replay").disabled'));i++)await sleep(40);
+  assert.equal(await go('return $("stir-replay").disabled'),true);
+  assert.equal(await go('return getComputedStyle($("hero-copy")).opacity'),'1');
   assert.equal(await go('return window.__rec == null && !d.querySelector("#voice-consent[open]")'),true);
   await go('click("#stir-try");return true');
   for(let i=0;i<60&&!(await go('return show("import-output")'));i++)await sleep(40);
@@ -179,7 +200,7 @@ try{
   assert.equal(await go('click("#open-test-tools");return $("test-tools").open&&$("usage").open'),true);
   assert.equal(await go('click("#close-test-tools");return $("test-tools").open'),false);
   assert.equal(await go('return d.querySelectorAll(".recipe-example").length'),2);
-  assert.equal(await go('return d.querySelectorAll(".more-examples .example-import").length'),3);
+  assert.equal(await go('return d.querySelectorAll(".more-examples .example-import").length'),10);
   await viewport(390,844);await checkFit(390);await checkRails();await screenshot('mobile');
   await go('click("#open-test-tools");return $("test-tools").open');
   const coords=await go('const b=$("try-sample"),r=b.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,visible:r.width>0&&r.height>0}');
