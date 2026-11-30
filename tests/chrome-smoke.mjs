@@ -215,13 +215,16 @@ try{
   await go('click("#close-test-tools")');
   await go('click(".recipe-example[data-url*=youtube]")');
   for(let i=0;i<70;i++){if(await go('return !!$("start-import-cook")'))break;await sleep(100);}
-  await go('click("#start-import-cook");click("#begin-import-cook");click("#import-voice-toggle")');
+  await go('click("#start-import-cook");click("#begin-import-cook")');
+  assert.equal(await go('return !d.querySelector(".active-step-visual iframe")'),true);
+  await go('click("#import-voice-toggle")');
   async function listen(){
    for(let i=0;i<30;i++){if(await go('return $("import-voice-state").textContent==="Listening"&&window.__speech.length>0'))return;await sleep(100);}
    assert.fail(await go('return $("import-voice-state").textContent'));
   }
   const say=async t=>{await listen();await go('window.__voice('+JSON.stringify(t)+')');await sleep(350);};
   await listen();
+  assert.equal(await go('return !!d.querySelector(".active-step-visual iframe")'),true);
   assert.match(await go('return window.__speech.join(" ")'),/Sausage in the pan\?.*5-minute timer/);
   assert.equal(await go('return $("import-timer").hidden'),true);
   await say('not yet');assert.equal(await go('return $("import-timer").hidden'),true);
@@ -246,6 +249,8 @@ try{
    assert.match(await go('return $("import-timer").textContent'),/0[45]:/);
    const timerBefore=await go('return $("import-timer").textContent');
    assert.match(await go('return d.querySelector(".active-step-visual").textContent'),/Play step chapter/);
+   assert.equal(await go('return !d.querySelector(".active-step-visual iframe")'),true);
+   await go('click(".active-step-visual .step-player button")');
    if(process.env.STIR_SMOKE_FOLLOW_PLAYER)await sleep(100);
    assert.equal(await go('return d.querySelector(".guided-step-grid").firstElementChild.matches(".active-step-visual")'),true);
    const voicePosition=await go('const v=$("import-voice-toggle"),m=d.querySelector(".active-step-visual");return {quick:v.parentElement.matches(".cook-voice-quick"),top:v.getBoundingClientRect().top,mediaTop:m.getBoundingClientRect().top,mediaRight:m.getBoundingClientRect().right,voiceLeft:v.getBoundingClientRect().left}');

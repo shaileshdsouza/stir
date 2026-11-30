@@ -13,7 +13,7 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
  const root=$('import-output'),status=$('import-status'),form=$('import-form'),talk=$('import-talk');
  const voiceActions=talk?.querySelector('.actions'),voicePrimary=$('import-voice-toggle'),voiceState=$('import-voice-state');
  const restoreVoice=()=>{if(voicePrimary&&voiceState&&voiceActions&&!voiceActions.contains(voicePrimary))voiceActions.prepend(voicePrimary,voiceState);};
- const session={recipe:null,index:0,timer:null,photos:new Map(),started:false,prepping:false,checked:new Set(),dry:false,done:false,followVideo:false,timerOffer:null,heardTips:new Set()};
+ const session={recipe:null,index:0,timer:null,photos:new Map(),started:false,prepping:false,checked:new Set(),dry:false,done:false,followVideo:false,voiceVideoOpened:false,videoHiddenByUser:false,timerOffer:null,heardTips:new Set()};
  let playStep=null, stopStep=null, pauseStep=null, sourceAdvice=null, activeVideo=null;
  let serial=0,analysisEnabled=false;
  function link(box,title,value){
@@ -37,12 +37,12 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
    cover.onerror=()=>{cover.hidden=true;};
   }
   const play=button(pane,buttonLabel??(bounded?'Play publisher chapter':'Play original video'),()=>{
-   if(bounded&&box.classList.contains('active-step-visual'))session.followVideo=true;
+   if(bounded&&box.classList.contains('active-step-visual')){session.followVideo=true;session.videoHiddenByUser=false;}
    if(frame){if(controller?.ready)controller.clip(currentClip);else frame.src=stepVideoURL(id,currentClip,location.origin);return;}
    frame=add(pane,'iframe');frame.title=title;frame.allow='autoplay; encrypted-media';frame.allowFullscreen=true;frame.referrerPolicy='strict-origin-when-cross-origin';
    frame.src=stepVideoURL(id,currentClip,location.origin);play.hidden=true;if(cover)cover.hidden=true;
    controller=connectStepPlayer(frame,undefined,{videoId:id,clip:currentClip,onBlocked:()=>{if(!currentClip||!frame?.isConnected)return;play.hidden=false;play.textContent='Play this step';}});
-   close=button(tools,'Hide video',()=>{if(box.classList.contains('active-step-visual'))session.followVideo=false;stop();play.focus();});
+   close=button(tools,'Hide video',()=>{if(box.classList.contains('active-step-visual')){session.followVideo=false;session.videoHiddenByUser=true;}stop();play.focus();});
   });
   function stop(){controller?.destroy();frame?.remove();close?.remove();resume?.remove();frame=null;close=null;resume=null;controller=null;play.hidden=false;if(cover)cover.hidden=!cover.naturalWidth;}
   function pauseForAdvice(){
@@ -51,7 +51,7 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
    resume=button(tools,'Resume video',()=>{controller?.resume();resume?.remove();resume=null;});
   }
   return {id,play:()=>play.click(),stop,pauseForAdvice,
-   get ready(){return Boolean(controller?.ready);},
+   get ready(){return Boolean(controller?.ready);},get opened(){return Boolean(frame);},
    switchClip(clip){currentClip=clip;frame.title=clip.title;play.hidden=true;resume?.remove();resume=null;controller.clip(clip);},
   };
  }
@@ -214,7 +214,7 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
   if(inPrep){
    const advance=add(root,'div');advance.className='import-prep-actions actions';
    const begin=button(advance,'Start cooking',()=>{
-    session.prepping=false;session.started=true;session.followVideo=true;showRecipe(r);onStarted?.();$('import-step-title')?.focus();
+    session.prepping=false;session.started=true;showRecipe(r);onStarted?.();$('import-step-title')?.focus();
    });begin.className='primary';begin.id='begin-import-cook';
    const back=button(advance,'Back to preview',()=>{session.prepping=false;showRecipe(r);onStarted?.();$('import-recipe-title')?.focus();});back.className='link';
    status.textContent='';return;
@@ -286,7 +286,7 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
     add(sourceVisual,'p',clip.kind==='publisher'?'Publisher chapter':'Suggested clip · check against the source').className='fine';
    }else{
     player=preview(sourceVisual,id,media.title??'Original recipe video',null,null,'Play full original video',true);
-    add(sourceVisual,'p','Original video · no matched clip for this step').className='fine';
+    add(sourceVisual,'p','Full source video · no verified chapter for this step').className='fine';
    }
    playStep=player?.play??null;stopStep=player?.stop??null;pauseStep=player?.pauseForAdvice??null;
    if(clip?.kind==='publisher'){
@@ -304,7 +304,7 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
  }
  function resetRecipe(){
   ++serial;stopStep?.();restoreVoice();if(talk&&root.contains(talk))root.after(talk);
-  Object.assign(session,{recipe:null,index:0,timer:null,started:false,prepping:false,done:false,followVideo:false,timerOffer:null});session.checked.clear();session.photos.clear();session.heardTips.clear();
+  Object.assign(session,{recipe:null,index:0,timer:null,started:false,prepping:false,done:false,followVideo:false,voiceVideoOpened:false,videoHiddenByUser:false,timerOffer:null});session.checked.clear();session.photos.clear();session.heardTips.clear();
   root.replaceChildren();activeVideo=null;root.hidden=true;status.hidden=true;onClear?.();$('import-url')?.focus();
  }
  function finishCook(){
@@ -330,7 +330,7 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
    tick();return (session.dry?'Dry run timer: ':'Recipe timer started. ')+(projection()?.spoken??'');
   }else if(/\b(?:ingredients|how much)\b/.test(t))return 'Source ingredients: '+r.ingredients.slice(0,12).map(x=>x.text).join('; ')+'.';
   else if(/^(?:tip|kitchen tip)$/.test(t))return r.steps[session.index].tip??'There is no prepared tip for this step.';
-  else if(/^(?:stop|close|hide) (?:the )?(?:step )?(?:video|clip)$/.test(t)){session.followVideo=false;stopStep?.();return 'Video closed. Your cooking step and timer are unchanged.';}
+  else if(/^(?:stop|close|hide) (?:the )?(?:step )?(?:video|clip)$/.test(t)){session.followVideo=false;session.videoHiddenByUser=true;stopStep?.();return 'Video closed. Your cooking step and timer are unchanged.';}
   else if(/\b(?:clip|show me|video|watch)\b/.test(t)){
    if(playStep){playStep();return 'The source video is beside this step. If it does not start, use its Play control.';}
    return 'There is no playable source video for this step.';
@@ -345,7 +345,7 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
   return parts.filter(Boolean).join(' ');
  }
  function enter(recipe){
-  session.recipe=recipe;session.index=0;session.started=false;session.prepping=false;session.done=false;session.followVideo=false;session.timerOffer=null;session.heardTips.clear();session.checked.clear();session.dry=false;session.photos.clear();onTimer?.(null,false);
+  session.recipe=recipe;session.index=0;session.started=false;session.prepping=false;session.done=false;session.followVideo=false;session.voiceVideoOpened=false;session.videoHiddenByUser=false;session.timerOffer=null;session.heardTips.clear();session.checked.clear();session.dry=false;session.photos.clear();onTimer?.(null,false);
   root.hidden=false;showRecipe(recipe);onImported?.();discover(recipe);$('import-recipe-title')?.focus();
  }
  function offerAnalysis(video,requestSerial){
@@ -395,6 +395,13 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
   finally{if(serial===current)btn.disabled=false;}
  };
  return {get active(){return !!session.recipe;},get started(){return session.started&&!session.done;},get prepping(){return session.prepping;},get hasPendingTimer(){return pendingTimer();},command,
+ startVideoForVoice(){
+  if(!session.started||session.done||session.voiceVideoOpened)return;
+  session.voiceVideoOpened=true;
+  if(session.videoHiddenByUser)return;
+  session.followVideo=true;
+  if(activeVideo&&!activeVideo.opened)activeVideo.play();
+ },
  showBeyondSource(){if(sourceAdvice){sourceAdvice.hidden=false;sourceAdvice.textContent='Stir suggestion · not from the video. The cook remains on this step.';}pauseStep?.();},
  context(){const r=session.recipe;if(!r)return null;const step=r.steps[session.index];return {source:r.sourceKind,step:session.index+1,title:step.title,instruction:step.text,ingredients:r.ingredients.slice(0,24).map(x=>x.text)};},
  setAnalysisEnabled:v=>{analysisEnabled=v===true;}};
