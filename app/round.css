@@ -368,3 +368,39 @@ body[data-cook=source][data-imported=false] .hero .eyebrow{margin-block:0 .45rem
 @media(max-width:740px){#import-output .guided-step-grid{grid-template-areas:"voice" "visual" "instruction";grid-template-rows:auto auto auto}}
 #import-output .active-step-visual,#import-output .step-player-feature{min-width:0}
 #import-output .step-player-feature{width:100%;max-width:100%}
+
+/* Stir Next: make the step, its visual, voice, and clock the primary glance targets. */
+#import-output .active-import-step,
+#step-pane{--cook-border:#d8c7b0;--cook-muted:#615043;--cook-focus:#874126}
+#import-output .active-import-step>.eyebrow,
+#step-pane .step-header .eyebrow{color:var(--cook-muted);font-weight:750;letter-spacing:.1em;margin-block:0 .25rem}
+#import-output .active-import-step #import-step-title{line-height:1.08;text-wrap:balance;margin-block:.18rem .75rem}
+#import-output .guided-step-grid{grid-template-columns:minmax(0,1.65fr) minmax(16rem,1fr);column-gap:clamp(.85rem,2.5vw,1.55rem)}
+#import-output .import-step-instruction{min-width:0}
+#import-output .import-step-lead{font-size:clamp(1.05rem,1.6vw,1.2rem);line-height:1.47;max-width:46ch;margin-block:.15rem .65rem}
+#import-output .step-player-feature{border:1px solid var(--cook-border);box-shadow:0 3px 14px #2b201413}
+#import-output .active-step-visual h4{color:var(--cook-muted);font-size:.8rem;font-weight:750}
+.cook-voice-quick{padding:.52rem .62rem .55rem;border:1px solid var(--cook-border);border-radius:.7rem;background:#fffdf7}
+.cook-voice-quick #import-voice-toggle{min-height:48px}
+.cook-voice-quick #import-voice-state{font-size:.82rem;color:var(--cook-muted);font-weight:700;overflow-wrap:anywhere}
+.cook-voice-quick p{font-size:.77rem;color:var(--cook-muted);line-height:1.35}
+#import-output #import-timer:not([hidden]){width:fit-content;padding:.3rem .55rem;border:1px solid #be9069;border-radius:.5rem;background:#fff0d7;color:#55290f;font-size:1.05rem;line-height:1.35;margin:.45rem 0}
+#import-output .import-persistent-controls{align-items:center;margin-block:.7rem .75rem}
+#import-output .import-persistent-controls .primary{flex:1 1 auto}
+#import-output .import-timer-row{padding:.55rem .65rem;border:1px solid var(--cook-border);border-radius:.6rem;background:#fff9ee}
+#import-output .import-step-options{color:var(--cook-muted);margin-top:.65rem}
+#step-pane .visual-source-label{margin:.1rem 0}
+#step-pane .step-navigation button{min-height:44px}
+#step-pane .handsfree-cue{font-size:.8rem;color:var(--cook-muted)}
+.cook-strip .strip-timing button{font-weight:700;letter-spacing:.01em}
+@media(max-width:740px){
+ #import-output .guided-step-grid{grid-template-columns:minmax(0,1fr);gap:.75rem}
+ #import-output .step-player-feature{aspect-ratio:16/9;max-height:48vw;min-height:0}
+ #import-output .step-player-feature:has(iframe){min-height:0}
+ #import-output .import-step-lead{max-width:none}
+}
+@media(max-width:365px){
+ .cook-voice-quick{padding:.42rem .5rem}
+ .cook-voice-quick #import-voice-toggle{padding-inline:.7rem}
+ #import-output .import-persistent-controls{gap:.32rem}
+}
