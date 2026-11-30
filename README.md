@@ -27,3 +27,9 @@ Node.js 24 can run the app without Docker: `node server.mjs`, then open http://l
 Optional Gemini credentials are **server-side only**. See `.env.example` for names and placeholders. The Mac Gemini launcher asks for a known Free-project key in a hidden prompt. Do not commit a populated `.env`, API key, or private turn/usage export. The public-preview configuration leaves paid and Gemini calling disabled.
 
 See [JUDGE-PREVIEW.md](JUDGE-PREVIEW.md) for optional HTTPS deployment and [VIDEO-GUIDE.md](VIDEO-GUIDE.md) for source, language and test boundaries.
+
+## Optional Cloudflare hosting
+
+Cloudflare is not needed for the judge build. For this Node/Docker server, the closest Cloudflare option is [Containers](https://developers.cloudflare.com/containers/get-started/): it uses your Dockerfile and a Worker to route requests. Deployment needs [Wrangler](https://developers.cloudflare.com/workers/wrangler/), a running Docker engine, and the [Workers Paid plan](https://developers.cloudflare.com/containers/platform/pricing/). Cloudflare Pages is not a drop-in host for this server.
+
+Keep a public preview keyless: set `STIR_PUBLIC_ORIGIN` to the deployed HTTPS origin. This release disables Gemini in public-preview mode. A future protected deployment that enables Gemini must store keys as [Cloudflare secrets](https://developers.cloudflare.com/workers/configuration/secrets/) and pass them only to the server runtime, never to browser settings or GitHub. No Cloudflare deployment or billing is configured by this repo.
