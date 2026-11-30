@@ -404,3 +404,60 @@ body[data-cook=source][data-imported=false] .hero .eyebrow{margin-block:0 .45rem
  .cook-voice-quick #import-voice-toggle{padding-inline:.7rem}
  #import-output .import-persistent-controls{gap:.32rem}
 }
+
+/* Stir Next design direction: appetite first on entry; quiet, glanceable surfaces in the cook. */
+:root{--stir-cream:#faf4e8;--stir-gold:#ffcc70;--stir-brick:#801f16;--stir-rust:#8a2b20;--stir-shadow:#42211619}
+body[data-cook=source][data-imported=false]{background:var(--stir-cream)}
+.stir-hero-photo,.stir-entry-actions,.stir-import-intro,.stir-example-kicker{display:none}
+body[data-cook=source][data-imported=false] #hero:not([hidden]){
+ display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,1fr);margin:clamp(.6rem,2vw,1.4rem) auto clamp(1rem,3vw,2.35rem);padding:0;overflow:hidden;
+ text-align:left;background:var(--stir-brick);color:#fff9eb;border-radius:1.45rem;box-shadow:0 12px 30px var(--stir-shadow);align-items:stretch
+}
+body[data-cook=source][data-imported=false] #hero .stir-hero-copy{padding:clamp(1.35rem,3.4vw,2.55rem);align-self:center}
+body[data-cook=source][data-imported=false] #hero :is(.eyebrow,h1,p){margin-inline:0;color:inherit}
+body[data-cook=source][data-imported=false] #hero .eyebrow{color:#ffe2a0;letter-spacing:.18em;font-weight:780;margin-bottom:.7rem}
+body[data-cook=source][data-imported=false] #hero h1{font:bold clamp(2.55rem,4.25vw,3.25rem)/.94 Georgia,serif;letter-spacing:-.068em;margin:.12rem 0 1rem}
+body[data-cook=source][data-imported=false] #hero h1 span{color:inherit}
+body[data-cook=source][data-imported=false] #hero-copy{font-size:clamp(1rem,1.75vw,1.3rem);line-height:1.45;max-width:27ch;margin:0}
+body[data-cook=source][data-imported=false] .stir-hero-photo{position:relative;display:block;min-width:0;min-height:285px;margin:0;isolation:isolate;background:#58301d}
+.stir-hero-photo img{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 53%;max-width:none}
+.stir-hero-photo figcaption{position:absolute;inset:auto .75rem .75rem auto;background:#302018;color:#fff9eb;padding:.18rem .55rem;font-size:.73rem;border-radius:99px}
+body[data-cook=source][data-imported=false] .stir-entry-actions{display:flex;flex-wrap:wrap;gap:.5rem .9rem;align-items:center;margin-top:1.3rem}
+.stir-entry-actions a{display:inline-flex;align-items:center;gap:.35rem;min-height:44px;border-radius:99px;font-weight:750;text-underline-offset:.22em}
+.stir-entry-actions .stir-hero-action{background:var(--stir-gold);color:#381e12;padding:.48rem .95rem;text-decoration:none}
+.stir-entry-actions .stir-hero-secondary{color:#fff9eb}
+.stir-entry-actions a:focus-visible{outline:3px solid #fff9eb;outline-offset:3px}
+body[data-cook=source][data-imported=false] .stir-import-intro{display:block}
+body[data-cook=source][data-imported=false] .import-entry{padding:clamp(1rem,3.2vw,2rem);border-color:#ddcbb0;background:#fffdf6;border-radius:1.1rem}
+.stir-import-intro .eyebrow,.stir-example-kicker{color:#76513a;margin:0 0 .2rem;letter-spacing:.115em;font-weight:760}
+.stir-import-intro h2,#examples-heading{font-family:Georgia,serif;letter-spacing:-.035em}
+.stir-import-intro h2{font-size:clamp(1.65rem,3vw,2.4rem);margin:.1rem 0 .3rem;line-height:1.05}
+.stir-import-intro>p:last-child{color:#5c4a3d;max-width:57ch;margin:.5rem 0 1.15rem}
+body[data-cook=source][data-imported=false] .stir-example-kicker{display:block}
+body[data-cook=source][data-imported=false] #examples-heading{margin:0 0 .75rem;font-size:clamp(1.45rem,3vw,2.3rem);line-height:1.08}
+body[data-cook=source][data-imported=false] .example-grid{gap:clamp(.6rem,2.3vw,1.25rem)}
+body[data-cook=source][data-imported=false] .recipe-example{border-radius:.9rem;border-color:#e1d1bb;box-shadow:0 2px 8px var(--stir-shadow);background:#fffdf6}
+body[data-cook=source][data-imported=false] .recipe-example img{aspect-ratio:1.65;object-fit:cover}
+body[data-cook=source][data-imported=false] .recipe-example .example-copy{padding-inline:clamp(.55rem,1.8vw,1rem)}
+body[data-cook=source][data-imported=false] .recipe-example strong{font:700 clamp(1rem,2.2vw,1.55rem)/1.16 Georgia,serif}
+.recipe-example:focus-visible{outline:3px solid var(--stir-rust);outline-offset:3px}
+#import-url,#examples-heading{scroll-margin-top:1rem}
+#cook-progress,#setup-progress{accent-color:var(--stir-rust)}
+.cook-strip:not([hidden]){background:#48251c}
+#import-output .cook-voice-quick #import-voice-toggle{background:var(--stir-rust);border-color:var(--stir-rust)}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ body[data-cook=source][data-imported=false] .recipe-example{transition:box-shadow 160ms ease,transform 160ms ease}
+ body[data-cook=source][data-imported=false] .recipe-example:hover{transform:translateY(-2px);box-shadow:0 7px 16px var(--stir-shadow)}
+}
+@media(max-width:690px){
+ body[data-cook=source][data-imported=false] #hero:not([hidden]){grid-template-columns:minmax(0,1fr);border-radius:1rem}
+ body[data-cook=source][data-imported=false] #hero .stir-hero-copy{padding:clamp(.95rem,5vw,1.7rem)}
+ body[data-cook=source][data-imported=false] #hero h1{font-size:clamp(2.7rem,10.5vw,4rem)}
+ body[data-cook=source][data-imported=false] .stir-hero-photo{grid-row:1;min-height:0;aspect-ratio:1.95}
+ body[data-cook=source][data-imported=false] .stir-entry-actions{margin-top:.65rem}
+}
+@media(max-width:345px){
+ body[data-cook=source][data-imported=false] .example-grid{grid-template-columns:minmax(0,1fr)}
+}
+.stir-voice-example{display:none}
+body[data-cook=source][data-imported=false] #hero .stir-voice-example{display:block;color:#ffe2a0;font-size:clamp(.84rem,1.4vw,1rem);line-height:1.35;margin:.55rem 0 0}

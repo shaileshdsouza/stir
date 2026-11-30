@@ -531,7 +531,7 @@ function paint(){
  show('hero',!imported);show('import-form',!imported);
  show('timing-panel',stage==='cook'||stage==='done');
  show('recipe-footer',!entry&&!imported);
- if(entry){set('hero-kicker','COOK WITH STIR');set('hero-title','Cook something.');set('hero-copy','A hands-free guide for your next recipe.');}
+ if(entry){set('hero-kicker','COOK WITH STIR');set('hero-title','Cook something.');set('hero-copy','Your voice-guided cooking companion.');}
  else if(imported){set('hero-kicker','GUIDED COOK');set('hero-title','Your kitchen.');set('hero-copy','Follow the current step, with your source beside it.');}
  else {set('hero-kicker','SAMPLE COOK');set('hero-title','Shakshuka.');set('hero-copy','Tomatoes, capsicum and eggs in one pan.');}
  show('hero-art',!entry&&!imported);
