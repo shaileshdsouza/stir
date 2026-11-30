@@ -70,8 +70,7 @@ try{
     if(${Boolean(process.env.STIR_SMOKE_PAID_BACKUP||process.env.STIR_SMOKE_AUTO_BACKUP)}){
       const automatic=${Boolean(process.env.STIR_SMOKE_AUTO_BACKUP)};
       if(automatic)window.WebSocket=class{close(){}};
-      const originalFetch=window.fetch.bind(window);window.__paidCalls=[];window.__confirms=[];window.__allow=true;
-      window.confirm=message=>{window.__confirms.push(message);return window.__allow;};
+      const originalFetch=window.fetch.bind(window);window.__paidCalls=[];window.__micCalls=0;
       window.fetch=(url,opt)=>{
        if(url==='/api/status')return Promise.resolve(Response.json({gemini:true,hostedGemini:true,paidBackupAuto:automatic,profiles:{free:true,paid:false},model:'gemini-3.8-live',models:['gemini-3.8-live'],version:'v1beta'}));
        if(url==='/api/token'){
@@ -81,7 +80,7 @@ try{
        }
        return originalFetch(url,opt);
       };
-      Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:async()=>({getTracks:()=>[{stop(){}}]})}});
+      Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:async()=>{window.__micCalls++;return {getTracks:()=>[{stop(){}}]};}}});
       window.AudioContext=class {constructor(){this.audioWorklet={addModule:async()=>{}};} resume(){return Promise.resolve();} close(){return Promise.resolve();}};
     }
     class MockRecognition {
@@ -148,14 +147,20 @@ try{
   for(let i=0;i<50;i++){if(await go('return !!$("start-import-cook")'))break;await sleep(100);}
   await go('click("#start-import-cook");click("#begin-import-cook")');
   const step=await go('return $("import-step-title").textContent');
-  await go('click("#import-voice-toggle")');
+  await go('$("import-voice-toggle").focus();click("#import-voice-toggle")');
+  assert.equal(await go('return $("voice-consent").open&&d.activeElement.id==="voice-consent-cancel"'),true);
+  assert.equal(await go('return $("voice-consent").getAttribute("aria-labelledby")'),"voice-consent-title");
+  assert.match(await go('return $("voice-consent-free").textContent'),/Ask cooking questions out loud.*two free voice sessions, up to 3 minutes each.[\s\S]*may be used to improve Google/);
+  assert.deepEqual(await go('return [window.__micCalls,window.__paidCalls.length]'),[0,0]);
+  assert.equal(await go('return show("voice-consent-auto-paid")'),true);
+  assert.match(await go('return $("voice-consent-auto-paid").textContent'),/quota.*up to 10 minutes.*Stir’s demo credits/);
+  await go('click("#voice-consent-start")');
   for(let i=0;i<50;i++){if(await go('return show("import-voice-route")'))break;await sleep(100);}
   assert.deepEqual(await go('return window.__paidCalls'),[['free',false]]);
   assert.equal(await go('return window.__autoConsent'),true);
   assert.equal(await go('return $("import-voice-route").textContent'),'Using backup voice');
   assert.equal(await go('return $("import-step-title").textContent'),step);
-  assert.equal(await go('return window.__confirms.length'),1);
-  assert.match(await go('return window.__confirms[0]'),/may use one paid backup session/);
+  assert.equal(await go('return window.__micCalls'),1);
   assert.equal(errs.length,0,JSON.stringify(errs));
   console.log('Browser mock: one initial consent, no second click or checkout, visible backup label, same recipe step.');
  }else if(process.env.STIR_SMOKE_PAID_BACKUP){
@@ -164,18 +169,33 @@ try{
   for(let i=0;i<50;i++){if(await go('return !!$("start-import-cook")'))break;await sleep(100);}
   await go('click("#start-import-cook");click("#begin-import-cook")');
   assert.equal(await go('return show("import-paid-backup")'),false);
-  await go('click("#import-voice-toggle")');
+  await go('$("import-voice-toggle").focus();click("#import-voice-toggle")');
+  assert.equal(await go('return $("voice-consent").open&&d.activeElement.id==="voice-consent-cancel"'),true);
+  assert.equal(await go('return $("voice-consent").getAttribute("aria-labelledby")'),"voice-consent-title");
+  assert.match(await go('return $("voice-consent-free").textContent'),/Ask cooking questions out loud.*two free voice sessions, up to 3 minutes each.[\s\S]*may be used to improve Google/);
+  assert.deepEqual(await go('return [window.__micCalls,window.__paidCalls.length]'),[0,0]);
+  assert.equal(await go('return show("voice-consent-auto-paid")'),false);
+  await cmd('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+  await cmd('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+  assert.equal(await go('return !$("voice-consent").open&&d.activeElement.id==="import-voice-toggle"'),true);
+  assert.deepEqual(await go('return [window.__micCalls,window.__paidCalls.length]'),[0,0]);
+  await go('click("#import-voice-toggle");click("#voice-consent-start")');
   for(let i=0;i<50;i++){if(await go('return show("import-paid-backup")'))break;await sleep(100);}
   assert.equal(await go('return show("import-paid-backup")'),true);
   assert.deepEqual(await go('return window.__paidCalls'),[['free',false]]);
   const step=await go('return $("import-step-title").textContent');
-  await go('window.__allow=false;click("#import-paid-backup")');
+  await go('click("#import-paid-backup")');
+  assert.equal(await go('return $("voice-consent").open&&show("voice-consent-paid")&&!show("voice-consent-free")'),true);
+  assert.match(await go('return $("voice-consent-paid").textContent'),/up to 10 minutes.*Stir’s demo credits, not yours/);
+  await go('click("#voice-consent-cancel")');
+  assert.equal(await go('return $("voice-consent").open'),false);
+  assert.equal(await go('return window.__micCalls'),1);
   assert.deepEqual(await go('return window.__paidCalls'),[['free',false]]);
-  await go('window.__allow=true;click("#import-paid-backup")');
+  await go('click("#import-paid-backup");click("#voice-consent-start")');
   for(let i=0;i<50;i++){if(await go('return window.__paidCalls.length===2'))break;await sleep(100);}
   assert.deepEqual(await go('return window.__paidCalls'),[['free',false],['paid',true]]);
   assert.equal(await go('return $("import-step-title").textContent'),step);
-  assert.match(await go('return window.__confirms.at(-1)'),/paid backup voice session of up to 10 minutes/);
+  assert.equal(await go('return window.__micCalls'),2);
   assert.equal(errs.length,0,JSON.stringify(errs));
   console.log('Browser mock: Free attempted first, paid offered only after provider quota response, decline did nothing, explicit paid opt-in preserved the recipe step.');
  }else if(process.env.STIR_SMOKE_VIDEO_LINK){
