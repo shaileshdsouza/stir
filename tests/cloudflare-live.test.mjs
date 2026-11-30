@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import worker from '../cloudflare-worker.mjs';
 import {StirVoiceQuota,networkPrefix,provisionToken} from '../cloudflare-live.mjs';
-const origin='https://stir.example',key='fake-for-tests-only-not-a-real-secret-123';
+const origin='https://stir.example',key='AQ.fake.for-tests-only-not-a-real-secret-123';
 const addr='198.51.100.29';
 const options=(cookie='',ip=addr)=>({method:'POST',headers:{origin,'content-type':'application/json','CF-Connecting-IP':ip,cookie},body:JSON.stringify({cook:crypto.randomUUID(),profile:'free',consent:true})});
 function world(t,provider){

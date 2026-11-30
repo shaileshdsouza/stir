@@ -5,8 +5,8 @@ const browserLimit=2, networkLimit=6, totalLimit=12, maxAttempts=18, maxActive=2
 const cookieName='__Host-stir-voice', encoder=new TextEncoder();
 const json=(status,data)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 const problem=(status,error,kind)=>json(status,{error,kind});
-const signingKey=env=>env.STIR_HOSTED_GEMINI_FREE_API_KEY;
-export const hostedVoice=env=>Boolean(/^[\w-]{30,100}$/.test(signingKey(env)??'')&&env.VOICE_QUOTA);
+const signingKey=env=>typeof env.STIR_HOSTED_GEMINI_FREE_API_KEY==='string'?env.STIR_HOSTED_GEMINI_FREE_API_KEY.trim():'';
+export const hostedVoice=env=>Boolean(/^[!-~]{30,512}$/.test(signingKey(env)??'')&&env.VOICE_QUOTA);
 export const liveMetadata={model,models:[model],version,sessionMinutes:3,browserLimit};
 const validId=id=>/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id??'');
 const hex=buf=>Array.from(new Uint8Array(buf),x=>x.toString(16).padStart(2,'0')).join('');
