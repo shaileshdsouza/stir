@@ -345,7 +345,7 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
    const seconds=r.steps[session.index].seconds;
    if(!seconds)return 'There is no suggested timer for this step.';
    const deadline=createCountdownDeadline(seconds,{dry:session.dry});if(deadline===null)return 'This timer is unavailable.';
-   session.timerOffer=null;session.timer={deadline,dry:session.dry,locale};if($('import-dry'))$('import-dry').disabled=true;
+   session.timerOffer=null;session.timer={deadline,dry:session.dry,locale,step:session.index+1};if($('import-dry'))$('import-dry').disabled=true;
    tick();return (session.dry?'Dry run timer: ':'Recipe timer started. ')+(projection()?.spoken??'');
   }else if(/\b(?:ingredients|how much)\b/.test(t))return 'Source ingredients: '+r.ingredients.slice(0,12).map(x=>x.text).join('; ')+'.';
   else if(/^(?:tip|kitchen tip)$/.test(t))return r.steps[session.index].tip??'There is no prepared tip for this step.';
@@ -423,6 +423,6 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
   if(activeVideo&&!activeVideo.opened)activeVideo.play();
  },
  showBeyondSource(){if(sourceAdvice){sourceAdvice.hidden=false;sourceAdvice.textContent='Stir suggestion · not from the video. The cook remains on this step.';}pauseStep?.();},
- context(){const r=session.recipe;if(!r)return null;const step=r.steps[session.index];return {source:r.sourceKind,step:session.index+1,title:step.title,instruction:step.text,ingredients:r.ingredients.slice(0,24).map(x=>x.text)};},
+ context(){const r=session.recipe;if(!r)return null;const step=r.steps[session.index];return {source:r.sourceKind,step:session.index+1,title:step.title,instruction:step.text,ingredients:r.ingredients.slice(0,24).map(x=>x.text),activeTimer:session.timer?{step:session.timer.step,secondsRemaining:Math.max(0,Math.ceil((session.timer.deadline-Date.now())/1000)),dry:session.timer.dry}:null};},
  setAnalysisEnabled:v=>{analysisEnabled=v===true;}};
 }

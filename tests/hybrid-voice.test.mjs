@@ -69,3 +69,11 @@ test('text-only Gemini uses output audio without acquiring a microphone and clos
  assert.equal(live.active,false);assert.equal(phases.at(-1).reason,'question answered');
  assert.deepEqual(sent,[{realtimeInput:{text:'How long to simmer?'}}]);
 });
+
+test('only explicit declarations commit an ingredient swap',async()=>{
+ const {confirmedCookSwap}=await import('../app/hybrid-voice.mjs');
+ assert.deepEqual(confirmedCookSwap('I’ll use fresh tomatoes instead of canned tomatoes.'),{using:'fresh tomatoes',replaces:'canned tomatoes'});
+ assert.equal(confirmedCookSwap('Can I use fresh tomatoes instead of canned tomatoes?'),null);
+ assert.equal(confirmedCookSwap('Use fresh tomatoes instead of fresh tomatoes'),null);
+ assert.equal(confirmedCookSwap('Use fresh tomatoes instead of canned tomatoes?'),null);
+});

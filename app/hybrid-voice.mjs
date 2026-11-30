@@ -39,3 +39,12 @@ export function createDecisionBridge(request){
   }catch{return null;}
  };
 }
+
+// Only explicit, ingredient-shaped declarations are recorded. A question never commits a swap.
+export function confirmedCookSwap(value){
+ const text=normalize(value).replace(/[!.।]+$/u,'').trim();
+ const match=/^(?:(?:i(?: am|'m) (?:using|going to use)|i(?: will|'ll) use|use|remember (?:i am using|i'm using|to use)) )([\p{L}\p{M}][\p{L}\p{M} -]{1,34}) (?:instead of|in place of) ([\p{L}\p{M}][\p{L}\p{M} -]{1,34})$/u.exec(text);
+ if(!match||instructionLike.test(text))return null;
+ const [,using,replaces]=match.map(x=>x.trim());
+ return using===replaces?null:{using,replaces};
+}
