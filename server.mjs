@@ -51,7 +51,7 @@ const security = {
   'X-Content-Type-Options':'nosniff',
   'Referrer-Policy':'strict-origin-when-cross-origin',
   'Permissions-Policy':'microphone=(self), camera=(), geolocation=()',
-  'Content-Security-Policy':"default-src 'self'; connect-src 'self' wss://generativelanguage.googleapis.com; img-src 'self' blob: https://upload.wikimedia.org https://thumb.wikimedia.org; media-src 'self'; frame-src https://www.youtube-nocookie.com; script-src 'self' https://www.youtube.com https://s.ytimg.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+  'Content-Security-Policy':"default-src 'self'; connect-src 'self' wss://generativelanguage.googleapis.com; img-src 'self' blob: https://upload.wikimedia.org https://thumb.wikimedia.org https://i.ytimg.com https://natashaskitchen.com https://www.natashaskitchen.com; media-src 'self'; frame-src https://www.youtube-nocookie.com; script-src 'self' https://www.youtube.com https://s.ytimg.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
 };
 const server=createServer(async(req,res)=>{
   for(const [name,value] of Object.entries(security))res.setHeader(name,value);

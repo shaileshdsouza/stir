@@ -16,6 +16,23 @@ try{
  let id=0;const pending=new Map();const errs=[];
  ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id&&pending.has(m.id)){const [res,rej]=pending.get(m.id);pending.delete(m.id);m.error?rej(m.error):res(m.result);}if(m.method==='Runtime.exceptionThrown')errs.push(m.params.exceptionDetails);};
  const cmd=(method,params={})=>new Promise((res,rej)=>{const n=++id;pending.set(n,[res,rej]);ws.send(JSON.stringify({id:n,method,params}));});
+ if(process.env.STIR_VERIFIED_COVER_TEST){
+  const fileMap={
+   'https://natashaskitchen.com/wp-content/uploads/2021/09/Breakfast-Shakshuka-SQ-1-500x375.jpg':'/tmp/stir-shak-original-dish.jpg',
+   'https://i.ytimg.com/vi/QOUd3lvuhMM/hqdefault.jpg':'/tmp/stir-shak-creator.jpg'
+  };
+  const sources=Object.fromEntries(await Promise.all(Object.entries(fileMap).map(async([url,path])=>[url,(await readFile(path)).toString('base64')])));
+  const prior=ws.onmessage;
+  ws.onmessage=e=>{
+   prior(e);
+   const m=JSON.parse(e.data);
+   if(m.method==='Fetch.requestPaused'){
+    const {requestId,request}=m.params;
+    void cmd('Fetch.fulfillRequest',{requestId,responseCode:200,responseHeaders:[{name:'Content-Type',value:'image/jpeg'}],body:sources[request.url]});
+   }
+  };
+  await cmd('Fetch.enable',{patterns:Object.keys(sources).map(urlPattern=>({urlPattern}))});
+ }
  await cmd('Runtime.enable');
  await cmd('Page.enable');
  await cmd('Page.addScriptToEvaluateOnNewDocument',{source:`
@@ -109,6 +126,12 @@ try{
   assert.equal(errs.length,0,JSON.stringify(errs));
   console.log('Chrome checked no automatic Gemini request, explicit click, review gate and guided cook with mocked response.');
  }else if(process.env.STIR_SMOKE_VIDEO_LINK){
+  const screenshot=async suffix=>{
+   const base=process.env.STIR_SCREENSHOT_BASE;if(!base)return;
+   await go('window.scrollTo(0,0)');await sleep(150);
+   const p=await cmd('Page.captureScreenshot',{format:'png',fromSurface:true});
+   await writeFile(base+'-'+suffix+'.png',Buffer.from(p.data,'base64'));
+  };
   const clickAt=async(sel)=>{
    const xy=await go('const el=d.querySelector('+JSON.stringify(sel)+');el.scrollIntoView({block:"center"});const r=el.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]');
    await cmd('Input.dispatchMouseEvent',{type:'mousePressed',x:xy[0],y:xy[1],button:'left',clickCount:1});
@@ -130,12 +153,18 @@ try{
    assert.match(await go('return $("import-output").textContent'),/12 ingredients · 5 steps/);
    assert.match(await go('return $("import-output").textContent'),/Publisher chapters/);
    assert.equal(await go('return d.activeElement.id'),'import-recipe-title');
+   assert.equal(await go('return !!d.querySelector(".recipe-preview-header .import-dish-photo img")'),true);
+   await screenshot('preview-'+width);
    await clickAt('#start-import-cook');
    assert.equal(await go('return $("import-recipe-title").textContent==="Check your ingredients"&&d.querySelectorAll(".import-ingredient-checklist input").length===12&&!!$("begin-import-cook")&&!$("import-step-title")&&!show("import-talk")'),true);
    assert.match(await go('return d.querySelector(".import-ingredient-checklist").textContent'),/sausage/i);
+   assert.equal(await go('return !!d.querySelector(".import-prep-header .import-dish-photo img")'),true);
+   await screenshot('prep-'+width);
    await clickAt('#begin-import-cook');
    assert.equal(await go('return !show("stir-sidebar")&&!show("cook-strip")&&show("import-talk")&&$("import-voice-state").textContent==="Mic off"&&!$("start-import-cook")'),true);
-   assert.match(await go('return $("import-output").textContent'),/STEP 1 OF 5.*Brown the Sausage/s);
+   assert.match(await go('return $("import-output").textContent'),/STEP 1 OF 5.*Brown the sausage/is);
+   assert.equal(await go('return !!d.querySelector(".import-cook-header .import-dish-photo img")&&$("import-talk").closest(".import-step-instruction")!==null&&!!d.querySelector(".step-player-feature")'),true);
+   await screenshot('cook-'+width);
    assert.equal(await go('return d.activeElement.id'),'import-step-title');
    await clickAt('#import-voice-toggle');
    assert.match(await go('return $("import-voice-toggle").textContent'),/Turn mic off/);

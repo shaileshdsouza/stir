@@ -7,7 +7,7 @@ import {knownIngredientPhoto} from './app/ingredient-match.mjs';
 const H={
  'X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin',
  'Permissions-Policy':'microphone=(self), camera=(), geolocation=()',
- 'Content-Security-Policy':"default-src 'self'; connect-src 'self' wss://generativelanguage.googleapis.com; img-src 'self' blob: https://upload.wikimedia.org https://thumb.wikimedia.org; media-src 'self'; frame-src https://www.youtube-nocookie.com; script-src 'self' https://www.youtube.com https://s.ytimg.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+ 'Content-Security-Policy':"default-src 'self'; connect-src 'self' wss://generativelanguage.googleapis.com; img-src 'self' blob: https://upload.wikimedia.org https://thumb.wikimedia.org https://i.ytimg.com https://natashaskitchen.com https://www.natashaskitchen.com; media-src 'self'; frame-src https://www.youtube-nocookie.com; script-src 'self' https://www.youtube.com https://s.ytimg.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
 };
 const types={html:'text/html; charset=utf-8',css:'text/css; charset=utf-8',js:'text/javascript; charset=utf-8',mjs:'text/javascript; charset=utf-8',jpg:'image/jpeg',svg:'image/svg+xml',wav:'audio/wav',m4a:'audio/mp4'};
 const assets=new Set(('index.html round.css round.mjs shak.mjs usage.mjs narration.mjs trace.mjs live.mjs voice.mjs mic-worklet.js recovery.mjs demo-script.mjs demo-cost.mjs visual.mjs capsicum.svg capsicum-photo.jpg import-ui.mjs turn-language.mjs ingredient-photos.mjs ingredient-match.mjs timer-audio.mjs countdown.mjs step-video.mjs pan.svg prep.svg wells.svg photo-black.jpg photo-herb.jpg photo-onion.jpg photo-garlic.jpg photo-paprika.jpg photo-salt.jpg audio/timer-en.wav audio/timer-hi.wav audio/timer-kn.wav audio/setup.m4a audio/prep.m4a audio/veg.m4a audio/spice.m4a audio/sauce.m4a audio/eggs.m4a audio/serve.m4a audio/tip.m4a audio/done.m4a').split(' '));
@@ -47,7 +47,7 @@ export default {async fetch(request,env){
  const upstream=await env.ASSETS.fetch(new Request(new URL(p,u),{method,headers:request.headers}));
  const h=new Headers(upstream.headers);for(const [key,value] of Object.entries(H))h.set(key,value);
  if(name==='index.html'&&method==='GET'&&upstream.ok){
-  const body=(await upstream.text()).replace('</main>', '<p style="padding:1rem;text-align:center">Hosted demo: try the two examples below the link field. Arbitrary-link import isn’t available here.</p></main>');
+  const body=(await upstream.text()).replace('</main>', '<p class="hosted-preview-scope">Hosted demo: try the two examples below the link field. Arbitrary-link import isn’t available here.</p></main>');
   h.delete('content-length');h.delete('etag');
   return new Response(body,{status:200,headers:h});
  }

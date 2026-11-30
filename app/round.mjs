@@ -9,7 +9,7 @@ import {createTimerAudio} from './timer-audio.mjs';
 import {countdown} from './countdown.mjs';
 import {stepVideoURL,connectStepPlayer,isBeyondSourceQuestion} from './step-video.mjs';
 import {ingredientPhotos} from './ingredient-photos.mjs';
-import {createImportUI} from './import-ui.mjs';
+import {createImportUI,youtubeId} from './import-ui.mjs';
 import {ingredientVisuals,visualIntent,clipFor,embedFor,examplePhotoURL} from './visual.mjs';
 import {decideRecovery} from './recovery.mjs';
 import {createPreparedScript} from './demo-script.mjs';
@@ -46,11 +46,17 @@ const imports=createImportUI({
  speak:(line,alert)=>{if(alert?.timer)timerSounds.play(alert.locale??voiceLanguage());else speak(line);},
  onStep:title=>set('strip-step',title),
  onTimer:(time,dry)=>{set('strip-timer',time?(dry?'Dry run · ':'')+time.display:'No active timers');},
- onStarted:()=>{typing=false;paint();},onClear:()=>paint(),
+ onStarted:()=>{typing=false;if(imports.started){set('reply','');show('heard',false);}paint();},onClear:()=>paint(),
  getPreviewPhoto:r=>{
   const u=r.sourceUrl;
   const x=u==='https://natashaskitchen.com/easy-shakshuka-recipe/'?['shak','Illustrative Shakshuka dish photo','Photo: David Jackmanson · CC BY 2.0','https://commons.wikimedia.org/wiki/File:Shakshuka_2025.jpg']:u==='https://natashaskitchen.com/best-guacamole-recipe/'?['guac','Illustrative guacamole dish photo','Photo: Jon Sullivan · public domain','https://commons.wikimedia.org/wiki/File:Guacamole_in_a_bowl_by_Jon_Sullivan_(4_April_2004).jpg']:null;
-  return x?{url:examplePhotoURL(x[0]),alt:x[1],credit:x[2],source:x[3]}:null;
+  const fallback=x?{url:examplePhotoURL(x[0]),alt:x[1],credit:x[2],source:x[3]}:null;
+  const publisherImage=r.media?.find(m=>m.kind==='image'&&/^https:\/\/(?:www\.)?natashaskitchen\.com\/wp-content\/uploads\//i.test(m.url));
+  if(publisherImage&&/^https:\/\/(?:www\.)?natashaskitchen\.com\//i.test(u))
+    return {url:publisherImage.url,alt:r.title+' · finished dish from the recipe',credit:'Creator’s recipe photo',source:u,fallback};
+  const id=youtubeId(r.videoEntry);
+  if(id)return {url:'https://i.ytimg.com/vi/'+id+'/hqdefault.jpg',alt:r.title+' · creator’s video cover',credit:'Creator’s video',source:r.videoEntry,fallback};
+  return fallback;
  },
  onImported:()=>{if(live?.active)live.close('Voice stopped while opening a different recipe.');paint();}
 });
@@ -380,7 +386,7 @@ function paint(){
  const alertInto=hasStep&&!state.overlay?'cook-alert-slot':'timing-alert-slot';
  if($('alerts').parentElement?.id!==alertInto)$(alertInto).append($('alerts'));
  show('cook-strip',stage!=='source'&&!imported);set('strip-step',imported?(imports.context()?.title||'Imported recipe'):hasStep?(stage==='prep'?'Prep':state.step+'/'+(steps.length-1))+' · '+step.name:stage==='check'?'Setup':'Ready to serve');
- for(const el of $('journey').children){if(el.dataset.stage===(stage==='source'?'source':stage==='done'?'done':'cook'))el.setAttribute('aria-current','step');else el.removeAttribute('aria-current');}
+ for(const el of $('journey').children){if(el.dataset.stage===(imported?'cook':stage==='source'?'source':stage==='done'?'done':'cook'))el.setAttribute('aria-current','step');else el.removeAttribute('aria-current');}
  show('source-pane',entry&&!state.overlay);show('import-pane',stage==='source');show('check-pane',stage==='check'&&!state.overlay);
  show('step-pane',hasStep&&!state.overlay);show('done-pane',stage==='done'&&!state.overlay);show('overlay',!!visual);
  for(const [id] of ingredients)$('check-'+id).checked=!!state.checks[id];

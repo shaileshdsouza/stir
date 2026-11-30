@@ -10,7 +10,7 @@ export function youtubeId(value){
  return /^[\w-]{11}$/.test(id??'')?id:null;
 }
 export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onStep,getPreviewPhoto}={}){
- const root=$('import-output'),status=$('import-status'),form=$('import-form');
+ const root=$('import-output'),status=$('import-status'),form=$('import-form'),talk=$('import-talk');
  const session={recipe:null,index:0,timer:null,photos:new Map(),started:false,prepping:false,checked:new Set(),dry:false};
  let playStep=null, stopStep=null, pauseStep=null, sourceAdvice=null;
  let serial=0,analysisEnabled=false;
@@ -19,19 +19,26 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
   const e=add(box,'a',title+' ↗');e.href=url.href;e.target='_blank';e.rel='noopener noreferrer';
  }
  function button(box,text,fn){const b=add(box,'button',text);b.type='button';b.onclick=fn;return b;}
- function preview(box,id,title,start=null,end=null,buttonLabel=null){
+ function preview(box,id,title,start=null,end=null,buttonLabel=null,withCover=false){
   if(!id)return null;
   const bounded=Number.isInteger(start)&&Number.isInteger(end)&&start>=0&&end>start;
   const pane=add(box,'div');pane.className='step-player';
   let frame=null,close=null,resume=null,controller=null;
+  let cover;
+  if(withCover){
+   pane.classList.add('step-player-feature');
+   cover=add(pane,'img');cover.alt='';cover.referrerPolicy='no-referrer';
+   cover.src='https://i.ytimg.com/vi/'+id+'/hqdefault.jpg';
+   cover.onerror=()=>{cover.hidden=true;};
+  }
   const play=button(pane,buttonLabel??(bounded?'Play publisher chapter':'Play original video'),()=>{
    if(frame)return;
    frame=add(pane,'iframe');frame.title=title;frame.allow='autoplay; encrypted-media';frame.allowFullscreen=true;frame.referrerPolicy='strict-origin-when-cross-origin';
-   frame.src=stepVideoURL(id,bounded?{startSeconds:start,endSeconds:end}:null,location.origin);play.hidden=true;
+   frame.src=stepVideoURL(id,bounded?{startSeconds:start,endSeconds:end}:null,location.origin);play.hidden=true;if(cover)cover.hidden=true;
    controller=connectStepPlayer(frame);
    close=button(pane,'Close video',stop);
   });
-  function stop(){controller?.destroy();frame?.remove();close?.remove();resume?.remove();frame=null;close=null;resume=null;controller=null;play.hidden=false;}
+  function stop(){controller?.destroy();frame?.remove();close?.remove();resume?.remove();frame=null;close=null;resume=null;controller=null;play.hidden=false;if(cover)cover.hidden=!cover.naturalWidth;}
   function pauseForAdvice(){
    if(!controller)return;
    controller.pause();if(resume)return;
@@ -57,11 +64,36 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
  setInterval(tick,250);
  function fillPhoto(target,text){
   target.replaceChildren();const photo=knownIngredientPhoto(text)??session.photos.get(text);
-  if(!photo){add(target,'small',session.photos.has(text)?'No verified ingredient photo':'Checking for an ingredient photo…');return;}
-  const img=add(target,'img');img.src=photo.src;img.alt=photo.alt;img.width=80;img.height=80;
-  img.onerror=()=>{target.replaceChildren();add(target,'small','Photo unavailable');};
-  add(target,'small',photo.credit+(photo.licenseName?' · '+photo.licenseName:''));
-  link(target,'Photo source',photo.source);
+  target.hidden=!photo;
+  if(!photo)return;
+  const img=add(target,'img');img.src=photo.src;img.alt=photo.alt;img.width=48;img.height=48;img.loading='lazy';
+  img.onerror=()=>{target.hidden=true;};
+  const credits=add(target,'figcaption');credits.className='ingredient-credit';
+  link(credits,'Photo credit',photo.source);
+  if(credits.lastElementChild){credits.lastElementChild.title=photo.credit+(photo.licenseName?' · '+photo.licenseName:'');credits.lastElementChild.setAttribute('aria-label','Photo credit: '+credits.lastElementChild.title);}
+ }
+ function dishPhoto(parent,r){
+  const pic=getPreviewPhoto?.(r);
+  if(!pic)return;
+  const figure=add(parent,'figure');figure.className='import-dish-photo';
+  const img=add(figure,'img');img.alt=pic.alt;img.src=pic.url;img.referrerPolicy='no-referrer';
+  const caption=add(figure,'figcaption');
+  const credit=pic.credit??'Image source', source=pic.source;
+  function creditLink(text,url){
+   caption.replaceChildren();
+   const short=session.prepping||session.started;
+   link(caption,short?'Image credit':text,url);
+   if(short&&caption.firstElementChild){
+    caption.firstElementChild.title=text;
+    caption.firstElementChild.setAttribute('aria-label','Image credit: '+text);
+   }
+  }
+  creditLink(credit,source);
+  img.onerror=()=>{
+   if(pic.fallback&&img.getAttribute('src')!==pic.fallback.url){
+    img.alt=pic.fallback.alt;img.src=pic.fallback.url;creditLink(pic.fallback.credit,pic.fallback.source);
+   }else{figure.hidden=true;}
+  };
  }
  async function discover(r){
   const unique=[...new Set(r.ingredients.map(x=>x.text))].slice(0,24);
@@ -79,24 +111,25 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
   }
  }
  function showRecipe(r){
-  stopStep?.();root.replaceChildren();playStep=null;stopStep=null;pauseStep=null;sourceAdvice=null;
+  stopStep?.();if(talk&&root.contains(talk))root.after(talk);
+  root.replaceChildren();playStep=null;stopStep=null;pauseStep=null;sourceAdvice=null;
   const header=add(root,'header');header.className=session.started?'import-cook-header':session.prepping?'import-prep-header':'recipe-preview-header';
+  dishPhoto(header,r);
+  const copy=add(header,'div');copy.className='import-dish-copy';
   if(!session.started){
-   add(header,'p',session.prepping?'BEFORE YOU START':'RECIPE PREVIEW').className='eyebrow';
-   const title=add(header,'h2',session.prepping?'Check your ingredients':r.title);title.id='import-recipe-title';title.tabIndex=-1;
-   if(session.prepping)add(header,'p','Set out what you need for '+r.title+' before turning on the heat.').className='prep-intro';
-   else {
-    add(header,'p','Ready when you are.').className='preview-ready';
-    const photo=getPreviewPhoto?.(r);
-    if(photo){const figure=add(header,'figure');figure.className='import-preview-photo';const img=add(figure,'img');img.alt=photo.alt;img.src=photo.url;link(figure,photo.credit,photo.source);}
-   }
-   const sourceRow=add(header,'div');sourceRow.className='actions origin-links';link(sourceRow,'View original recipe',r.sourceUrl);if(r.videoEntry&&r.videoEntry!==r.sourceUrl)link(sourceRow,'Watch creator’s video',r.videoEntry);
+   add(copy,'p',session.prepping?'PREP':'READY TO COOK').className='eyebrow';
+   const title=add(copy,'h2',session.prepping?'Check your ingredients':r.title);title.id='import-recipe-title';title.tabIndex=-1;
+   if(session.prepping)add(copy,'p',r.title).className='prep-intro';
   }else{
-   add(header,'p',r.title).className='import-cook-label';
+   add(copy,'p','The dish you’re making').className='eyebrow';
+   add(copy,'p',r.title).className='import-cook-label';
   }
+  const sourceRow=add(copy,'details');sourceRow.className='import-source-links';
+  add(sourceRow,'summary','Recipe sources');
+  link(sourceRow,'View original recipe',r.sourceUrl);if(r.videoEntry&&r.videoEntry!==r.sourceUrl)link(sourceRow,'Watch creator’s video',r.videoEntry);
   if(!session.started&&!session.prepping){
-   add(header,'p',r.ingredients.length+' ingredients · '+r.steps.length+' steps').className='fine';
-   const advance=add(header,'div');advance.className='preview-actions actions';
+   add(copy,'p',r.ingredients.length+' ingredients · '+r.steps.length+' steps').className='fine';
+   const advance=add(copy,'div');advance.className='preview-actions actions';
    const begin=button(advance,'Start guided cook',()=>{
     session.prepping=true;showRecipe(r);onStarted?.();
     $('import-recipe-title')?.focus();
@@ -110,7 +143,7 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
   if(!inPrep)add(list,'summary','Ingredients · '+r.ingredients.length);
   const ul=add(list,'ul');
   for(const [i,{text}] of r.ingredients.entries()){
-   const row=add(ul,'li');
+   const row=add(ul,'li');row.className='import-ingredient-row';
    if(inPrep){
     const label=add(row,'label');const check=add(label,'input');check.type='checkbox';check.checked=session.checked.has(i);
     check.onchange=()=>{if(check.checked)session.checked.add(i);else session.checked.delete(i);};
@@ -118,7 +151,7 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
    }else add(row,'span',text);
    const photo=add(row,'figure');
    if(i<24){photo.dataset.photoName=text;fillPhoto(photo,text);}
-   else add(photo,'small','Photo lookup available for the first 24 ingredients.');
+   else photo.hidden=true;
   }
 
   const media=r.media.find(m=>youtubeId(m.url)), step=r.steps[session.index];
@@ -136,45 +169,53 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
    status.textContent='';return;
   }
   if(!session.started){
-   status.textContent=r.sourceKind==='gemini-video-draft'?'You reviewed this video-analysis draft.':'Your recipe is ready to cook.';
+   status.textContent=r.sourceKind==='gemini-video-draft'?'You reviewed this video-analysis draft.':'';
    return;
   }
   const section=add(root,'section');section.className='active-import-step';
   add(section,'p','STEP '+(session.index+1)+' OF '+r.steps.length).className='eyebrow';
   const stepTitle=add(section,'h3',step.title??'Step '+(session.index+1));stepTitle.id='import-step-title';stepTitle.tabIndex=-1;
   const body=add(section,'div');body.className='guided-step-grid';
-  const instruction=add(body,'div');add(instruction,'p',step.text);
+  const instruction=add(body,'div');instruction.className='import-step-instruction';
+  const words=step.text.match(/^.{1,110}?(?:[.!?](?=\s|$)|$)/u)?.[0];
+  if(words&&words!==step.text){
+   add(instruction,'p',words).className='import-step-lead';
+   const full=add(instruction,'details');add(full,'summary','Full instruction');add(full,'p',step.text);
+  }else add(instruction,'p',step.text).className='import-step-lead';
+  if(talk)instruction.append(talk);
   const remaining=projection();
   const clock=add(instruction,'p',remaining?(session.timer.dry?'Dry run · ':'')+remaining.display:'No timer running.');
   clock.id='import-timer';clock.className='countdown-display';clock.hidden=!remaining;
   if(remaining)clock.setAttribute('aria-label',remaining.spoken);
-  const dryLabel=add(instruction,'label');dryLabel.className='fine';
+  const options=add(instruction,'details');options.className='import-step-options';add(options,'summary','Step controls');
+  const dryLabel=add(options,'label');dryLabel.className='fine';
   const dry=add(dryLabel,'input');dry.type='checkbox';dry.checked=session.dry;dry.disabled=!!session.timer;dry.id='import-dry';
   dryLabel.append(' Dry run: simulated timings');dry.onchange=()=>{session.dry=dry.checked;};
-  const controls=add(instruction,'div');controls.className='actions';
+  const controls=add(options,'div');controls.className='actions';
   const old=button(controls,'Previous',()=>say(command('previous')));old.disabled=!session.index;
   const next=button(controls,'Next',()=>say(command('next')));next.disabled=session.index===r.steps.length-1;
   button(controls,'Repeat',()=>say(command('repeat')));
-  if(step.seconds){button(controls,'Start timer',()=>say(command('start timer')));}
+  if(step.seconds){button(instruction,'Start timer',()=>say(command('start timer'))).className='import-start-timer';}
   const sourceVisual=add(body,'aside');sourceVisual.className='active-step-visual';
-  add(sourceVisual,'h4','Visual for this step');
+  add(sourceVisual,'h4',media?'Watch the technique':'Source reference');
   sourceAdvice=add(sourceVisual,'p');sourceAdvice.hidden=true;sourceAdvice.setAttribute('role','status');
   if(media){
    const id=youtubeId(media.url),clip=selectStepClip(step,media);
    let player;
    if(clip){
-    add(sourceVisual,'p',clip.kind==='publisher'?'Matched publisher chapter. Original footage was not independently reviewed.':'Suggested clip from Gemini. Check the action against the video.');
-    player=preview(sourceVisual,id,clip.title,clip.startSeconds,clip.endSeconds,clip.kind==='publisher'?'Play step chapter':'Play suggested step clip');
+    player=preview(sourceVisual,id,clip.title,clip.startSeconds,clip.endSeconds,clip.kind==='publisher'?'Play step chapter':'Play suggested step clip',true);
+    add(sourceVisual,'p',clip.kind==='publisher'?'Publisher chapter':'Suggested clip · check against the source').className='fine';
    }else{
-    add(sourceVisual,'p','No matched clip for this step. The original video is available below.');
-    player=preview(sourceVisual,id,media.title??'Original recipe video',null,null,'Play full original video');
+    player=preview(sourceVisual,id,media.title??'Original recipe video',null,null,'Play full original video',true);
+    add(sourceVisual,'p','Original video · no matched clip for this step').className='fine';
    }
    playStep=player?.play??null;stopStep=player?.stop??null;pauseStep=player?.pauseForAdvice??null;
    link(sourceVisual,'Open original video',media.url);
   }else{
-   add(sourceVisual,'p','No source video is available for this step. Follow the published instruction.');
+   add(sourceVisual,'p','No source footage for this step.');
    link(sourceVisual,'Open publisher’s instructions',r.sourceUrl);
   }
+  root.append(list);
   status.textContent='';
  }
  function say(text){if(text){status.textContent=text;speak?.(text);}}

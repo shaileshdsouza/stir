@@ -193,3 +193,94 @@ body[data-imported=true] .layout{display:block;max-width:54rem;margin-inline:aut
 .import-talk #reply{margin-bottom:.4rem}
 .import-talk .conversation{margin-top:.6rem}
 .import-prep-actions{position:sticky;bottom:.4rem;z-index:3;background:#fff9ee;box-shadow:0 4px 16px #50351c20;border:1px solid #dfcab0;border-radius:.75rem;padding:.65rem}
+
+/* The finished dish is the goal. During cooking, the current technique takes over. */
+body[data-imported=true] main{max-width:1190px;padding-top:clamp(12px,3vw,36px)}
+body[data-imported=true] .layout,body[data-imported=true][data-import-started=false] .layout{max-width:67rem}
+body[data-imported=true] #import-pane{border:0;background:none;padding:0}
+body[data-imported=true] #import-output{margin-top:0}
+#import-status:empty{margin:0;display:none}
+#import-output :is(.recipe-preview-header,.import-prep-header,.import-cook-header){
+ display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(.8rem,3.5vw,2.25rem);align-items:center;
+ background:#fffaf1;border:1px solid #e2d2bf;border-radius:1.2rem;overflow:hidden
+}
+#import-output .recipe-preview-header:has(.import-dish-photo:not([hidden])){grid-template-columns:minmax(0,1.12fr) minmax(0,1fr)}
+#import-output .import-dish-photo{position:relative;display:block;margin:0;overflow:hidden;background:#e4cead;align-self:stretch}
+#import-output .import-dish-photo img{display:block;width:100%;height:100%;aspect-ratio:5/4;object-fit:cover;border-radius:0}
+#import-output .import-dish-photo figcaption{position:absolute;right:.5rem;bottom:.45rem;max-width:calc(100% - 1rem);font-size:.66rem;line-height:1.3}
+.import-dish-photo figcaption a{display:inline-block;padding:.32rem .48rem;border-radius:.35rem;color:white;background:#241a12df}
+.import-dish-copy{min-width:0;padding:clamp(1rem,3vw,2rem)}
+.recipe-preview-header:has(.import-dish-photo:not([hidden])) .import-dish-copy{padding-inline-start:0}
+.recipe-preview-header h2{font-size:clamp(2.05rem,5vw,4rem);line-height:1.01;text-wrap:balance;margin:.15em 0 .32em}
+.import-dish-copy .eyebrow{margin:0 0 .55rem;color:#854231}
+.import-dish-copy .fine{margin:.66rem 0 .75rem}
+.import-source-links{font-size:.78rem;color:#694b3b}
+.import-source-links a{display:block;margin:.38rem 0}
+#import-output>.import-source-details,#import-output>details{font-size:.84rem;margin:.6rem .3rem}
+.recipe-preview-header .preview-actions{margin:.65rem 0 0;gap:.85rem}
+.recipe-preview-header .preview-actions .link{font-size:.8rem;min-height:44px}
+#import-output .import-prep-header:has(.import-dish-photo:not([hidden])){grid-template-columns:minmax(115px,26%) minmax(0,1fr);gap:0}
+#import-output .import-prep-header .import-dish-photo img{aspect-ratio:4/3}
+.import-prep-header .prep-intro{margin:0 0 .35rem}
+#import-output .import-ingredient-checklist{padding:0;border:none;background:none}
+.import-ingredient-checklist ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+#import-output .import-ingredient-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.5rem;min-height:64px;padding:.48rem .7rem;background:#fffaf1;border:1px solid #e2d2bf;border-radius:.65rem}
+#import-output .import-ingredient-row label{min-height:44px;align-items:center}
+#import-output .import-ingredient-row input{flex:none;margin:0;inline-size:1rem;block-size:1rem;accent-color:#356341}
+#import-output .import-ingredient-row:has(input:checked){background:#e9efe1;border-color:#9daf99}
+#import-output .import-ingredient-row figure{margin:0;display:grid;justify-items:center;gap:.1rem;max-width:52px}
+#import-output .import-ingredient-row figure img{width:43px;height:43px;border-radius:.38rem}
+.ingredient-credit{font-size:.62rem;white-space:nowrap}
+.import-prep-actions{box-shadow:0 3px 9px #50351c18;bottom:.35rem}
+#import-output .import-cook-header{display:flex;gap:0;align-items:center;background:none;border:0;overflow:visible}
+#import-output .import-cook-header .import-dish-photo{border-radius:.55rem;align-self:center;width:78px;min-width:78px;min-height:54px}
+#import-output .import-cook-header .import-dish-photo img{aspect-ratio:4/3}
+#import-output .import-cook-header .import-dish-photo figcaption{position:static;text-align:center;max-width:none;font-size:.57rem;white-space:normal;margin:.1rem}
+#import-output .import-cook-header .import-dish-photo figcaption a{display:block;padding:.18rem;background:#292017;border-radius:.2rem}
+.import-cook-header .import-dish-copy{padding:.55rem .85rem}
+.import-cook-header .import-dish-copy .eyebrow{margin:0;color:#684939;letter-spacing:.06em}
+.import-cook-header .import-cook-label{font-size:.92rem;font-weight:750;margin:.12rem 0}
+#import-output .active-import-step{padding:clamp(.8rem,2.6vw,1.6rem);background:#fffaf1;border:1px solid #e2d2bf;border-radius:1rem;margin-top:.65rem}
+#import-output .active-import-step h3{font-family:Georgia,serif;font-size:clamp(1.75rem,4.4vw,3rem);margin:.2rem 0 .75rem}
+.active-import-step .guided-step-grid{grid-template-columns:minmax(0,.8fr) minmax(0,1.15fr);gap:clamp(.75rem,3vw,1.75rem)}
+.import-step-lead{font-size:clamp(1rem,1.5vw,1.2rem);line-height:1.45;margin:.15rem 0 .65rem}
+.import-step-instruction details{font-size:.8rem;margin:.45rem 0;color:#664c3b}
+#import-output #import-talk{border:0;border-top:1px solid #e2d2bf;border-radius:0;background:none;margin-top:.75rem;padding:.75rem 0 .15rem}
+#import-voice-toggle{border-color:#8c2e19;background:#8c2e19;color:#fff;font-size:.98rem;min-height:49px;padding-inline:1rem}
+#import-voice-toggle[aria-pressed=true]{background:#325f41;border-color:#325f41}
+#import-voice-notice{font-size:.76rem;line-height:1.35;margin:.35rem 0}
+#import-type-toggle{font-size:.76rem}
+.active-step-visual h4{margin:0 0 .45rem;font-size:.88rem}
+.active-step-visual>.fine{margin:.4rem 0}
+.active-step-visual>a{font-size:.77rem}
+.step-player-feature{position:relative;aspect-ratio:16/9;background:#2a2019;border:none;border-radius:.75rem;overflow:hidden;display:grid;place-items:center}
+.step-player-feature img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover;opacity:.8}
+.step-player-feature button{position:relative;z-index:1;box-shadow:0 2px 12px #1b120b4f}
+#import-output .step-player-feature iframe{margin:0;border-radius:0;position:absolute;inset:0}
+.step-player-feature:has(iframe)>button{align-self:end;margin:.38rem .16rem;min-height:38px;margin-inline-end:auto}
+.step-player-feature:has(iframe)>button:nth-last-child(1){justify-self:end}
+#import-output .import-start-timer{margin-top:.38rem}
+#import-output #import-timer:not([hidden]){display:inline-block;background:#e6eee0;color:#28462d;padding:.35rem .65rem;border-radius:.45rem;margin:.35rem 0;font-weight:770}
+@media(max-width:660px){
+ #import-output .recipe-preview-header:has(.import-dish-photo:not([hidden])){grid-template-columns:minmax(0,1fr);gap:0}
+ #import-output .recipe-preview-header .import-dish-copy{padding-inline:1rem}
+ #import-output .recipe-preview-header .import-dish-photo img{aspect-ratio:1.65;max-height:240px}
+ .active-import-step .guided-step-grid{grid-template-columns:minmax(0,1fr)}
+ .active-step-visual{margin-top:.2rem}
+}
+@media(max-width:465px){
+ .import-ingredient-checklist ul{grid-template-columns:minmax(0,1fr)}
+ #import-output .import-prep-header:has(.import-dish-photo:not([hidden])){grid-template-columns:minmax(94px,29%) minmax(0,1fr)}
+ .import-prep-header .import-dish-copy{padding:.65rem}
+ .import-prep-header h2{font-size:1.34rem}
+ .import-prep-header .prep-intro{font-size:.8rem}
+}
+.hosted-preview-scope{text-align:center;margin:1rem auto 1.5rem;color:#685848;font-size:.82rem;max-width:44rem}
+body[data-imported=true] .hosted-preview-scope{display:none}
+#import-talk .conversation:not(:has(#heard:not([hidden]))):has(#reply:empty){display:none}
+#import-output .import-cook-header .import-dish-photo figcaption{margin:0}
+@media(max-width:660px){
+ body[data-imported=true] .mast{min-height:58px;display:flex;flex-wrap:nowrap;gap:8px;padding:9px 14px}
+ body[data-imported=true] .mast #journey{display:none}
+ #import-output .import-cook-header .import-dish-copy{padding-block:.25rem}
+}
