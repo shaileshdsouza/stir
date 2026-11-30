@@ -573,3 +573,27 @@ body[data-cook=source][data-imported=false] .import-entry:not(:has(#import-outpu
  #import-step-title[data-step-arrives]{animation:stir-step-arrive var(--stir-step-time) var(--stir-release-ease) both}
 }
 @keyframes stir-step-arrive{from{transform:translateY(3px);opacity:.78}to{transform:none;opacity:1}}
+
+/* App-wide motion uses the press, state and step tokens above. No transition owns visibility. */
+#import-output .import-photo-unavailable{background:linear-gradient(130deg,#ead9c0,#ddc5a5)}
+#import-output .import-photo-unavailable figcaption{background:#fff8eb;color:#56412f;padding:.28rem .42rem;border-radius:.28rem}
+@media(prefers-reduced-motion:no-preference){
+ :is(.step-navigation,.import-persistent-controls,.import-prep-actions,.preview-actions,.import-finish,.cook-voice-quick,.step-tools,.step-video-tools,.stir-slide-transport) button:not(:disabled){
+  transition:background-color var(--stir-press-time) var(--stir-release-ease),border-color var(--stir-press-time) var(--stir-release-ease),box-shadow var(--stir-press-time) var(--stir-release-ease),transform var(--stir-press-time) var(--stir-release-ease);
+ }
+ :is(.step-navigation,.import-persistent-controls,.import-prep-actions,.preview-actions,.import-finish,.cook-voice-quick,.step-tools,.step-video-tools,.stir-slide-transport) button:not(:disabled):active{transform:scale(.98)}
+ #import-output [data-stir-arrive],:is(#check-pane,#step-pane,#done-pane,#overlay):not([hidden]){animation:stir-context-arrive var(--stir-step-time) var(--stir-release-ease) both}
+ #import-output .ingredient-photo-detail:not([hidden]){animation:stir-popover-arrive var(--stir-state-time) var(--stir-release-ease) both;transform-origin:bottom right}
+ :is(#voice-consent,#test-tools)[open]{animation:stir-modal-arrive var(--stir-step-time) var(--stir-release-ease) both}
+ :is(#voice-consent,#test-tools)[open]::backdrop{animation:stir-backdrop-arrive var(--stir-state-time) linear both}
+}
+@keyframes stir-context-arrive{from{transform:translateY(4px);opacity:.84}to{transform:none;opacity:1}}
+@keyframes stir-popover-arrive{from{transform:translateY(2px);opacity:.72}to{transform:none;opacity:1}}
+@keyframes stir-modal-arrive{from{transform:translateY(5px) scale(.99);opacity:.83}to{transform:none;opacity:1}}
+@keyframes stir-backdrop-arrive{from{opacity:0}to{opacity:1}}
+/* Give elapsed counters a stable baseline without announcing or resizing on each tick. */
+#import-output .import-timer-slot{min-height:2.8rem;display:flex;align-items:center}
+#import-output .import-timer-slot #import-timer{margin:.18rem 0}
+@media(prefers-reduced-motion:no-preference){
+ #import-output .import-timer-slot #import-timer{transition:background-color var(--stir-state-time) var(--stir-release-ease),border-color var(--stir-state-time) var(--stir-release-ease),color var(--stir-state-time) var(--stir-release-ease)}
+}

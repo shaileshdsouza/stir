@@ -297,8 +297,19 @@ try{
    assert.match(await go('return $("import-output").textContent'),/STEP 1 OF 5.*Start 5 min timer/is);
    assert.match(await go('return d.querySelector(".import-kitchen-tip").textContent'),/sausage/i);
    assert.equal(await go('return !!d.querySelector(".dish-credit-icon")&&d.querySelector(".import-persistent-controls button").disabled'),true);
-   await go('click(".import-start-timer")');
+   const oldSlot=await go('return d.querySelector(".import-timer-slot").getBoundingClientRect().height');
+   const timerScroll=await go('click("[data-cook-focus=repeat]");click(".import-start-timer");return scrollY');
+   await sleep(160);
+   assert.ok(Math.abs(timerScroll-await go('return scrollY'))<2);
+   assert.ok(Math.abs(oldSlot-await go('return d.querySelector(".import-timer-slot").getBoundingClientRect().height'))<1);
    assert.match(await go('return $("import-timer").textContent'),/0[45]:/);
+   if(width===1240){
+    await go('window.__originalNow=Date.now;Date.now=()=>window.__originalNow()+301000;return true');
+    await sleep(310);
+    assert.equal(await go('return $("import-timer").getAttribute("aria-label")'),'Recipe timer finished. Check the food against the original instruction.');
+    assert.match(await go('return $("import-timer").textContent'),/Check food against recipe/);
+    await go('Date.now=window.__originalNow;click(".import-start-timer");return true');
+   }
    const timerBefore=await go('return $("import-timer").textContent');
    assert.match(await go('return d.querySelector(".active-step-visual").textContent'),/Play step chapter/);
    assert.equal(await go('return !d.querySelector(".active-step-visual iframe")'),true);
@@ -311,7 +322,10 @@ try{
    else assert.ok(voicePosition.voiceLeft>voicePosition.mediaRight&&voicePosition.top<844,JSON.stringify(voicePosition));
    assert.equal(await go('return !d.querySelector(".active-step-visual .step-player > .step-video-tools")&&!!d.querySelector(".step-video-tools button")'),true);
    assert.match(await go('return d.querySelector(".active-step-visual iframe").src'),/start=103&end=145/);
-   await go('click(".import-persistent-controls button:last-child")');
+   const scrollBefore=await go('window.__stableHeader=d.querySelector(".import-cook-header");window.__stableIngredients=d.querySelector(".import-source-details");const b=d.querySelector("[data-cook-focus=advance]");b.focus({preventScroll:true});b.click();return scrollY');
+   assert.equal(await go('return d.querySelector(".import-cook-header")===window.__stableHeader&&d.querySelector(".import-source-details")===window.__stableIngredients&&d.activeElement.dataset.cookFocus==="advance"'),true);
+   await sleep(180);
+   assert.ok(Math.abs(scrollBefore-await go('return scrollY'))<2);
    assert.match(await go('return $("import-output").textContent'),/STEP 2 OF 5/);
    if(process.env.STIR_SMOKE_FOLLOW_PLAYER){
     assert.equal(await go('return d.querySelector(".active-step-visual iframe")===window.__videoFrame'),true);
@@ -341,7 +355,7 @@ try{
    assert.equal(await go('return show("import-form")&&d.activeElement.id==="import-url"'),true);
   }
   assert.equal(errs.length,0,JSON.stringify(errs));
-  console.log('Desktop and mobile: pinned navigation, verified clip offsets and follow, tips, timer across step changes, and explicit cook finish with active timer.');
+  console.log('Desktop and mobile: pinned navigation and focus, steady timer slot, verified clip offsets, timer across step changes, explicit finish and original expiry warning.');
  }else if(process.env.STIR_SMOKE_HOSTED_IMPORT){
   const links=JSON.parse(process.env.STIR_SMOKE_HOSTED_IMPORT);
   for(const [link,title] of links){

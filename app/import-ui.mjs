@@ -10,6 +10,20 @@ export function youtubeId(value){
  const id=u.hostname==='youtu.be'?u.pathname.slice(1):['www.youtube.com','youtube.com','m.youtube.com','www.youtube-nocookie.com'].includes(u.hostname)?(u.pathname.startsWith('/embed/')?u.pathname.split('/')[2]:u.searchParams.get('v')):null;
  return /^[\w-]{11}$/.test(id??'')?id:null;
 }
+// Keep focus and scroll separate. Moving focus within the visible cook must not re-center it.
+export function focusForCook(target,{reveal=true}={}){
+ if(!target||!target.getClientRects().length)return;
+ target.focus({preventScroll:true});
+ if(!reveal)return;
+ const {top,bottom}=target.getBoundingClientRect();
+ const sticky=document.querySelector('#cook-strip:not([hidden])');
+ const margin=sticky?Math.max(16,sticky.getBoundingClientRect().bottom+8):16;
+ const visibleBottom=window.innerHeight-16;
+ const dy=top<margin?top-margin:bottom>visibleBottom?Math.min(top-margin,bottom-visibleBottom):0;
+ if(Math.abs(dy)<1)return;
+ const short=Math.abs(dy)<Math.min(200,window.innerHeight*.38);
+ window.scrollBy({top:dy,behavior:short&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant'});
+}
 function importedStepClip(step,media){
  const checked=step?.sourceInspection?.clip;
  if(checked?.videoId===youtubeId(media?.url)&&checked?.evidence==='publisher-chapter'){
@@ -50,7 +64,7 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
    frame=add(pane,'iframe');frame.title=title;frame.allow='autoplay; encrypted-media';frame.allowFullscreen=true;frame.referrerPolicy='strict-origin-when-cross-origin';
    frame.src=stepVideoURL(id,currentClip,location.origin);play.hidden=true;if(cover)cover.hidden=true;
    controller=connectStepPlayer(frame,undefined,{videoId:id,clip:currentClip,onBlocked:()=>{if(!currentClip||!frame?.isConnected)return;play.hidden=false;play.textContent='Play this step';}});
-   close=button(tools,'Hide video',()=>{if(box.classList.contains('active-step-visual')){session.followVideo=false;session.videoHiddenByUser=true;}stop();play.focus();});
+   close=button(tools,'Hide video',()=>{if(box.classList.contains('active-step-visual')){session.followVideo=false;session.videoHiddenByUser=true;}stop();focusForCook(play);});
   });
   function stop(){controller?.destroy();frame?.remove();close?.remove();resume?.remove();frame=null;close=null;resume=null;controller=null;play.hidden=false;if(cover)cover.hidden=!cover.naturalWidth;}
   function pauseForAdvice(){
@@ -80,7 +94,7 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
    onTimer?.(remaining,t.dry);return;
   }
   session.timer=null;const line=(t.dry?'Dry run timer finished.':'Recipe timer finished. Check the food against the original instruction.');
-  if(clock){clock.textContent='00:00 · '+line;clock.setAttribute('aria-label',line);}
+  if(clock){clock.textContent=t.dry?'00:00 · Dry run complete':'00:00 · Check food against recipe';clock.setAttribute('aria-label',line);}
   if($('import-dry'))$('import-dry').disabled=false;
   onTimer?.(remaining,t.dry);speak?.(line,{timer:'recipe',dry:t.dry,locale:t.locale});
  }
@@ -112,7 +126,7 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
   control.addEventListener('focusin',e=>{if(e.target!==trigger||trigger.matches(':focus-visible'))open(true);});
   control.addEventListener('focusout',e=>{if(!control.contains(e.relatedTarget)){pinned=false;if(!pointerInside)open(false);}});
   trigger.onclick=()=>{pinned=!pinned;open(pinned);};
-  control.onkeydown=e=>{if(e.key==='Escape'&&!detail.hidden){e.preventDefault();pinned=false;trigger.focus();open(false);}};
+  control.onkeydown=e=>{if(e.key==='Escape'&&!detail.hidden){e.preventDefault();pinned=false;focusForCook(trigger,{reveal:false});open(false);}};
 
  }
  function dishPhoto(parent,r){
@@ -137,7 +151,11 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
   img.onerror=()=>{
    if(pic.fallback&&img.getAttribute('src')!==pic.fallback.url){
     img.alt=pic.fallback.alt;img.src=pic.fallback.url;creditLink(pic.fallback.credit,pic.fallback.source);
-   }else{figure.hidden=true;}
+   }else{
+    // Keep the photo's existing frame; an unavailable image should not shove the recipe or its controls.
+    figure.classList.add('import-photo-unavailable');img.style.visibility='hidden';
+    caption.textContent='Photo unavailable';
+   }
   };
  }
  async function discover(r){
@@ -158,13 +176,29 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
  function showRecipe(r){
   const stepNow=r.steps[session.index],videoNow=r.media.find(m=>youtubeId(m.url)),clipNow=importedStepClip(stepNow,videoNow);
   const previous=root.querySelector(':scope > .active-import-step:not(.import-finish)');
+  const priorPhase=root.dataset.cookPhase;
+  const phase=session.done?'finish':session.started?'cook':session.prepping?'prep':'preview';
+  root.dataset.cookPhase=phase;
+  const phaseChanged=priorPhase!==phase;
+  const stableCook=previous&&phase==='cook';
+  const heldHeader=stableCook&&root.querySelector(':scope > header.import-cook-header');
+  const heldList=stableCook&&root.querySelector(':scope > .import-source-details');
+  const focused=document.activeElement;
+  const replacingFocused=Boolean(previous?.contains(focused));
+  const focusedKey=replacingFocused?focused.dataset.cookFocus:null;
+  const restoreStepFocus=section=>{
+   if(!stepChanged||!replacingFocused||document.activeElement!==document.body)return;
+   if(focused.isConnected&&section.contains(focused)){focusForCook(focused,{reveal:false});return;}
+   const next=focusedKey&&section.querySelector('[data-cook-focus="'+focusedKey+'"]:not(:disabled)');
+   focusForCook(next||section.querySelector('#import-step-title'),{reveal:false});
+  };
   const stepChanged=previous&&previous.dataset.stepIndex!==String(session.index);
   const keep=Boolean(previous&&session.started&&!session.done&&session.followVideo&&clipNow?.kind==='publisher'&&activeVideo?.ready&&activeVideo.id===youtubeId(videoNow?.url));
   if(!keep){stopStep?.();activeVideo=null;}
   restoreVoice();if(talk&&root.contains(talk))root.after(talk);
-  for(const node of [...root.children])if(!keep||node!==previous)node.remove();
+  for(const node of [...root.children])if(node!==heldHeader&&node!==heldList&&(!keep||node!==previous))node.remove();
   playStep=null;stopStep=null;pauseStep=null;sourceAdvice=null;
-  const header=add(root,'header');header.className=session.started?'import-cook-header':session.prepping?'import-prep-header':'recipe-preview-header';
+  const header=heldHeader||add(root,'header');if(!heldHeader){header.className=session.started?'import-cook-header':session.prepping?'import-prep-header':'recipe-preview-header';
   dishPhoto(header,r);
   const copy=add(header,'div');copy.className='import-dish-copy';
   if(!session.started){
@@ -178,8 +212,10 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
   const sourceRow=add(copy,'details');sourceRow.className='import-source-links';
   add(sourceRow,'summary','Recipe sources');
   link(sourceRow,'View original recipe',r.sourceUrl);if(r.videoEntry&&r.videoEntry!==r.sourceUrl)link(sourceRow,'Watch creator’s video',r.videoEntry);
+  }
+  if(phaseChanged&&phase!=='finish')header.dataset.stirArrive='';
   if(session.done){
-   const finish=add(root,'section');finish.className='active-import-step import-finish';
+   const finish=add(root,'section');finish.className='active-import-step import-finish';finish.dataset.stirArrive='';
    const title=add(finish,'h3','Cook complete');title.id='import-finish-title';title.tabIndex=-1;
    add(finish,'p','You worked through '+r.steps.length+' steps for '+r.title+'. Your microphone is off.');
    const actions=add(finish,'div');actions.className='actions';
@@ -188,18 +224,18 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
    return;
   }
   if(!session.started&&!session.prepping){
-   add(copy,'p',r.ingredients.length+' ingredients · '+r.steps.length+' steps').className='fine';
-   const advance=add(copy,'div');advance.className='preview-actions actions';
+   add(header.querySelector('.import-dish-copy'),'p',r.ingredients.length+' ingredients · '+r.steps.length+' steps').className='fine';
+   const advance=add(header.querySelector('.import-dish-copy'),'div');advance.className='preview-actions actions';
    const begin=button(advance,'Start guided cook',()=>{
     session.prepping=true;showRecipe(r);onStarted?.();
-    $('import-recipe-title')?.focus();
+    focusForCook($('import-recipe-title'));
    });begin.className='primary';begin.id='start-import-cook';
    const exit=button(advance,'Use another link',()=>{
     resetRecipe();
    });exit.className='link';
   }
   const inPrep=session.prepping&&!session.started;
-  const list=add(root,inPrep?'section':'details');list.className=inPrep?'import-ingredient-checklist':'import-source-details';
+  const list=heldList||add(root,inPrep?'section':'details');if(!heldList){list.className=inPrep?'import-ingredient-checklist':'import-source-details';
   if(!inPrep)add(list,'summary','Ingredients · '+r.ingredients.length);
   const ul=add(list,'ul');
   for(const [i,{text}] of r.ingredients.entries()){
@@ -214,6 +250,7 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
    else photo.hidden=true;
   }
 
+  }
   const media=r.media.find(m=>youtubeId(m.url)), step=r.steps[session.index];
   if(session.started)onStep?.(step.title??'Step '+(session.index+1));
   if(!session.prepping&&!session.started&&r.videoEntry&&media?.chapters?.length){
@@ -223,16 +260,16 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
   if(inPrep){
    const advance=add(root,'div');advance.className='import-prep-actions actions';
    const begin=button(advance,'Start cooking',()=>{
-    session.prepping=false;session.started=true;showRecipe(r);onStarted?.();$('import-step-title')?.focus();
+    session.prepping=false;session.started=true;showRecipe(r);onStarted?.();focusForCook($('import-step-title'));
    });begin.className='primary';begin.id='begin-import-cook';
-   const back=button(advance,'Back to preview',()=>{session.prepping=false;showRecipe(r);onStarted?.();$('import-recipe-title')?.focus();});back.className='link';
+   const back=button(advance,'Back to preview',()=>{session.prepping=false;showRecipe(r);onStarted?.();focusForCook($('import-recipe-title'));});back.className='link';
    status.textContent='';return;
   }
   if(!session.started){
    status.textContent=r.sourceKind==='gemini-video-draft'?'You reviewed this video-analysis draft.':'';
    return;
   }
-  const section=add(root,'section');section.className='active-import-step';section.dataset.stepIndex=String(session.index);
+  const section=add(root,'section');section.className='active-import-step';if(phaseChanged)section.dataset.stirArrive='';section.dataset.stepIndex=String(session.index);
   add(section,'p','STEP '+(session.index+1)+' OF '+r.steps.length).className='eyebrow';
   const stepTitle=add(section,'h3',step.title??'Step '+(session.index+1));stepTitle.id='import-step-title';stepTitle.tabIndex=-1;
   if(stepChanged)stepTitle.setAttribute('data-step-arrives','');
@@ -250,18 +287,19 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
   }else add(instruction,'p',step.text).className='import-step-lead';
   if(talk)instruction.append(talk);
   const remaining=projection();
-  const clock=add(instruction,'p',remaining?(session.timer.dry?'Dry run · ':'')+remaining.display:'No timer running.');
-  clock.id='import-timer';clock.className='countdown-display';clock.hidden=!remaining;
+  const timerSlot=add(instruction,'div');timerSlot.className='import-timer-slot';
+  const clock=add(timerSlot,'p',remaining?(session.timer.dry?'Dry run · ':'')+remaining.display:'No timer running.');
+  clock.id='import-timer';clock.className='countdown-display';clock.hidden=!remaining;clock.tabIndex=-1;clock.setAttribute('role','timer');
   if(remaining)clock.setAttribute('aria-label',remaining.spoken);
   const controls=add(instruction,'div');controls.className='actions import-persistent-controls';controls.setAttribute('aria-label','Cooking steps');
-  const old=button(controls,'Back',()=>move('previous'));old.disabled=!session.index;
-  button(controls,'Repeat',()=>say(command('repeat')));
-  if(session.index<r.steps.length-1)button(controls,'Next step',()=>move('next')).className='primary';
-  else button(controls,'Finish cook',()=>{if(session.timer){finishNotice.hidden=false;finishNotice.querySelector('button').focus();}else finishCook();}).className='primary';
+  const old=button(controls,'Back',()=>move('previous'));old.disabled=!session.index;old.dataset.cookFocus='back';
+  button(controls,'Repeat',()=>say(command('repeat'))).dataset.cookFocus='repeat';
+  const advance= session.index<r.steps.length-1?button(controls,'Next step',()=>move('next')):button(controls,'Finish cook',()=>{if(session.timer){finishNotice.hidden=false;focusForCook(finishNotice.querySelector('button'));}else finishCook();});
+  advance.className='primary';advance.dataset.cookFocus='advance';
   const finishNotice=add(instruction,'div');finishNotice.className='actions import-finish-notice';finishNotice.hidden=true;
   add(finishNotice,'p','Your timer is still running.');
   button(finishNotice,'Finish and stop timer',finishCook);
-  button(finishNotice,'Keep cooking',()=>{finishNotice.hidden=true;controls.querySelector('button:last-child')?.focus();});
+  button(finishNotice,'Keep cooking',()=>{finishNotice.hidden=true;focusForCook(controls.querySelector('button:last-child'),{reveal:false});});
   if(step.seconds){
    const timerRow=add(instruction,'div');timerRow.className='import-timer-row';
    add(timerRow,'p',step.timerCue??'Ready to start timing?').className='fine';
@@ -296,7 +334,9 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
    const original=oldAside.querySelector('[data-chapter-link]');
    if(original)original.href='https://www.youtube.com/watch?v='+activeVideo.id+'&t='+clipNow.startSeconds+'s';
    playStep=activeVideo.play;stopStep=activeVideo.stop;pauseStep=activeVideo.pauseForAdvice;activeVideo.switchClip(clipNow);
-   root.append(list);status.textContent='';return;
+   if(previous.nextElementSibling!==list)root.append(list);
+   restoreStepFocus(previous);
+   status.textContent='';return;
   }
   add(sourceVisual,'h4',media?'Watch the technique':'Source reference');
   sourceAdvice=add(sourceVisual,'p');sourceAdvice.hidden=true;sourceAdvice.dataset.sourceAdvice='true';sourceAdvice.setAttribute('role','status');
@@ -321,18 +361,19 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
    add(sourceVisual,'p','No source footage for this step.');
    link(sourceVisual,'Open publisher’s instructions',r.sourceUrl);
   }
-  root.append(list);
+  if(section.nextElementSibling!==list)root.append(list);
+  restoreStepFocus(section);
   status.textContent='';
  }
  function resetRecipe(){
   ++serial;stopStep?.();restoreVoice();if(talk&&root.contains(talk))root.after(talk);
   Object.assign(session,{recipe:null,index:0,timer:null,started:false,prepping:false,done:false,followVideo:false,voiceVideoOpened:false,videoHiddenByUser:false,timerOffer:null});session.checked.clear();session.photos.clear();session.heardTips.clear();
-  root.replaceChildren();activeVideo=null;root.hidden=true;status.hidden=true;onClear?.();$('import-url')?.focus();
+  root.replaceChildren();delete root.dataset.cookPhase;activeVideo=null;root.hidden=true;status.hidden=true;onClear?.();focusForCook($('import-url'));
  }
  function finishCook(){
-  session.timer=null;session.timerOffer=null;onTimer?.(null,false);session.done=true;session.followVideo=false;showRecipe(session.recipe);onEnded?.();$('import-finish-title')?.focus();
+  session.timer=null;session.timerOffer=null;onTimer?.(null,false);session.done=true;session.followVideo=false;showRecipe(session.recipe);onEnded?.();focusForCook($('import-finish-title'));
  }
- function move(direction){const before=session.index;say(command(direction));if(before!==session.index)$('import-step-title')?.focus();}
+ function move(direction){const before=session.index;say(command(direction));if(before!==session.index&&document.activeElement===document.body)focusForCook($('import-step-title'),{reveal:false});}
  function say(text){if(text){const feedback=$('import-cook-feedback');if(session.started&&feedback)feedback.textContent=text;else status.textContent=text;speak?.(text);}}
  function command(raw,{locale}={}){
   if(!session.recipe||!session.started||session.done)return null;
@@ -369,7 +410,7 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
  function enter(recipe){
   recipe=inspectImportedRecipe(recipe);
   session.recipe=recipe;session.index=0;session.started=false;session.prepping=false;session.done=false;session.followVideo=false;session.voiceVideoOpened=false;session.videoHiddenByUser=false;session.timerOffer=null;session.heardTips.clear();session.checked.clear();session.dry=false;session.photos.clear();onTimer?.(null,false);
-  root.hidden=false;showRecipe(recipe);onImported?.();discover(recipe);$('import-recipe-title')?.focus();
+  root.hidden=false;showRecipe(recipe);onImported?.();discover(recipe);focusForCook($('import-recipe-title'));
  }
  function offerAnalysis(video,requestSerial){
   if(!analysisEnabled||!video.durationSeconds||video.durationSeconds<30||video.durationSeconds>900)return;

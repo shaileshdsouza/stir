@@ -10,7 +10,7 @@ import {createTimerAudio} from './timer-audio.mjs';
 import {countdown} from './countdown.mjs';
 import {stepVideoURL,connectStepPlayer,isBeyondSourceQuestion} from './step-video.mjs';
 import {ingredientPhotos} from './ingredient-photos.mjs';
-import {createImportUI,youtubeId} from './import-ui.mjs';
+import {createImportUI,focusForCook,youtubeId} from './import-ui.mjs';
 import {ingredientVisuals,visualIntent,clipFor,embedFor,examplePhotoURL} from './visual.mjs';
 import {decideRecovery} from './recovery.mjs';
 import {createPreparedScript} from './demo-script.mjs';
@@ -65,7 +65,7 @@ const imports=createImportUI({
 const atStep={prep:'Onion, capsicum, garlic, spices, tomatoes and herbs.',veg:'Oil, onion and capsicum.',spice:'Garlic, paprika, cumin, chili blend, salt and black pepper.',sauce:'Whole peeled tomatoes and fresh herbs.',eggs:'6 large eggs and a fitting lid.',serve:'Cilantro or flat-leaf parsley.'};
 const setupPhases={appliance:0,detail:1,groceries:2,pan:3,lid:3,ready:4};
 const prettyName=x=>x.charAt(0).toUpperCase()+x.slice(1);
-function focusHere(id){const target=$(id);target.scrollIntoView({block:'center',behavior:'instant'});target.focus({preventScroll:true});}
+function focusHere(id){focusForCook($(id));}
 function paintAdvice(){
  const active=state.stage==='cook'||state.stage==='prep';
  let valid=!!adviceContext&&active&&adviceContext.stage===state.stage&&adviceContext.step===state.step;
@@ -112,7 +112,7 @@ function voiceFeedback({phase,reason,code,text,interim,missingAudio,firstReplyMs
  if(Number.isFinite(firstReplyMs)&&phase!=='disconnected')set('transport-diagnostics','First reply signal: '+firstReplyMs+' ms '+(timingBasis??'from first observed input'));
 }
 $('resume-step').onclick=()=>focusHere('step-title');
-$('strip-timer').onclick=()=>{if(imports.active){$('import-timer')?.scrollIntoView({block:'center'});return;}focusHere('timing-title');};
+$('strip-timer').onclick=()=>{if(imports.active){focusForCook($('import-timer'));return;}focusHere('timing-title');};
 $('retry-voice').onclick=()=>{if(recovery&&(liveConfig.hosted?canStartLive('free'):recovery.allowed['free-retry'])&&!live?.active)startLive();};
 function dismissRecovery(){recovery=null;show('voice-recovery',false);show('retry-voice',false);}
 $('recover-guide').onclick=()=>{dismissRecovery();focusHere(['prep','cook'].includes(state.stage)?'step-title':'ask-step');};
