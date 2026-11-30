@@ -49,8 +49,8 @@ export function makeLiveSetup(model,language='auto',detail='teach'){
 }
 
 export class LiveVoice {
-  constructor({onStatus,onHeard,onReply,onCommand,language,detail,usage,profile,cookId,liveConfig,trace,onReady,onFeedback,onDiagnostic,toneEnabled,onSessionQuota,clock=()=>performance.now()}){
-    Object.assign(this,{onStatus,onHeard,onReply,onCommand,language,detail,usage,profile,cookId,liveConfig,trace,onReady,onFeedback,onDiagnostic,toneEnabled,onSessionQuota,clock});
+  constructor({onStatus,onHeard,onReply,onCommand,language,detail,usage,profile,cookId,liveConfig,trace,onReady,onFeedback,onDiagnostic,toneEnabled,onSessionQuota,textOnly=false,clock=()=>performance.now()}){
+    Object.assign(this,{onStatus,onHeard,onReply,onCommand,language,detail,usage,profile,cookId,liveConfig,trace,onReady,onFeedback,onDiagnostic,toneEnabled,onSessionQuota,textOnly,clock});
     this.model=null;this.turnTrace=null;this.turnBusy=false;this.sources=new Set();this.active=false;this.ready=false;this.inText='';this.outText='';this.playAt=0;
     this.phase='off';this.lastSpeech=0;this.tailPhase=false;this.lastTouch=0;this.turnAudio=null;this.lastFinish=0;this.suppressUntil=0;
     this.toolTurn=null;this.toolContinuationTimer=null;this.lastTranscriptAt=null;this.lastActivityStart=null;
@@ -192,9 +192,10 @@ export class LiveVoice {
   }
   status(text){this.onStatus?.(text,this.active,this.sources.size>0);}
   send(message){
+    if(this.textOnly&&(message.realtimeInput?.audio||(message.realtimeInput?.text&&this.textQuestionSent)))return false;
     if(this.socket?.readyState!==WebSocket.OPEN||this.socket.bufferedAmount>500000)return false;
     const sentAt=this.clock();
-    try{this.socket.send(JSON.stringify(message));}catch{return false;}if(message.realtimeInput?.text){if(!this.turnBusy)this.textSentAt=sentAt;this.metric?.frame('text');}if(message.toolResponse)this.metric?.frame('tool');return true;
+    try{this.socket.send(JSON.stringify(message));}catch{return false;}if(message.realtimeInput?.text){if(this.textOnly)this.textQuestionSent=true;if(!this.turnBusy)this.textSentAt=sentAt;this.metric?.frame('text');}if(message.toolResponse)this.metric?.frame('tool');return true;
   }
   touch(){clearTimeout(this.idle);if(this.active)this.idle=setTimeout(()=>this.close('Gemini Live paused after three minutes of inactivity.','idle timeout'),180000);}
   async start(){
@@ -204,10 +205,12 @@ export class LiveVoice {
       this.context=new AudioContext({latencyHint:'interactive'});
       await this.context.resume();
       if(!this.active)return;
+      if(!this.textOnly){
       if(!navigator.mediaDevices?.getUserMedia||!this.context.audioWorklet)throw Error('Live audio unavailable in this browser.');
       this.stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
       if(!this.active){this.stream.getTracks().forEach(t=>t.stop());return;}
       await this.context.audioWorklet.addModule('/mic-worklet.js');
+      }
       if(!this.active)return;
       const started=performance.now(), generation=this.trace?.generation;
       const auth=this.usage?.run('Request Gemini session token','generativelanguage.googleapis.com/'+(this.liveConfig?.version??'v1beta')+'/auth_tokens','none','ephemeral authorization',{profile:this.profile,model:this.liveConfig?.model??null});
@@ -227,7 +230,7 @@ export class LiveVoice {
         this.sessionTimeout=setTimeout(()=>this.close('Your Gemini preview session ended. Your recipe and timers are unchanged.','session deadline reached'),time);
       }
       this.model=data.model;
-      this.metric=this.usage?.live(data.model,data.version,this.profile);
+      this.metric=this.usage?.live(data.model,data.version,this.profile,{textOnly:this.textOnly});
       this.socket=new WebSocket(endpoint(data.version)+'?access_token='+encodeURIComponent(data.token));
       this.socket.binaryType='arraybuffer';
       this.connectTimeout=setTimeout(()=>this.close('Gemini didn’t finish connecting in time. The cause is unclear; your recipe and timers are unchanged.','setup timeout'),12000);
@@ -253,12 +256,17 @@ export class LiveVoice {
     try{m=JSON.parse(typeof e.data==='string'?e.data:new TextDecoder().decode(e.data));}catch{return;}
     if(m.setupComplete&&!this.ready){
       clearTimeout(this.connectTimeout);
-      try {this.capture();} catch {this.close('Microphone audio could not start. Try browser voice.','microphone start failed');return;}
+      try {if(!this.textOnly)this.capture();} catch {this.close('Microphone audio could not start. Try browser voice.','microphone start failed');return;}
       this.ready=true;this.metric?.ready();
-      const soundMs=this.tone('ready');
+      const soundMs=this.textOnly?0:this.tone('ready');
       this.suppressUntil=performance.now()+soundMs;
       this.diagnostics('connected',{elapsedMs:Math.round(performance.now()-this.launchAt),toneScheduled:!!soundMs});
+      if(this.textOnly){
+        this.textTimeout=setTimeout(()=>this.close('Gemini did not finish the answer in time. Your microphone stayed off.','question timeout'),30000);
+        this.status('Gemini is preparing the answer. Microphone off.');this.feedback('processing',{reason:'answer-only session; no microphone'});this.onReady?.();
+      }else{
       this.touch();this.status(this.liveConfig?.hosted&&this.profile==='paid'?'Backup voice listening…':'Gemini Live listening…');this.feedback('listening',{reason:'WebSocket ready and microphone capture started'});this.onReady?.();
+      }
     }
     if(m.usageMetadata){this.metric?.usage(m.usageMetadata);if(this.turnTrace)this.turnTrace.usage=m.usageMetadata;}
     if(Number.isInteger(m.error?.code)&&m.error.code>=400&&m.error.code<=599){this.close(m.error.code===499?'Google reported a canceled request (499). It does not tell us who canceled it.':'Google reported a Gemini error ('+m.error.code+'). Your recipe and timers are unchanged.','provider error',m.error.code,{providerStatus:m.error.code});return;}
@@ -382,8 +390,12 @@ export class LiveVoice {
         this.turnTrace.purpose=gate.localReply?'local tool guidance; duplicate provider reply muted':'conversation; continued across a tool-only boundary';
       const wasMissing=this.flushObservation('complete');
       this.finishTrace('complete');this.inText='';this.outText='';this.lastFinish=this.clock();this.tailPhase=true;
-      if(!this.sources.size&&!wasMissing)this.feedback('listening');
+      if(this.textOnly){this.textAnswerDone=true;this.finishTextAnswer();}
+      else if(!this.sources.size&&!wasMissing)this.feedback('listening');
     }
+  }
+  finishTextAnswer(){
+    if(this.textOnly&&this.active&&this.textAnswerDone&&!this.sources.size)this.close('Gemini finished. The microphone is off.','question answered');
   }
   capture(){
     const source=this.context.createMediaStreamSource(this.stream);
@@ -410,7 +422,7 @@ export class LiveVoice {
       part=this.context.createBufferSource();part.buffer=buffer;part.connect(this.context.destination);
       const start=Math.max(this.context.currentTime+.025,this.playAt);
       this.sources.add(part);
-      part.onended=()=>{this.sources.delete(part);if(this.active&&!this.sources.size){this.status('Gemini Live listening…');this.feedback(this.turnBusy?'processing':'listening');}};
+      part.onended=()=>{this.sources.delete(part);if(this.textOnly){this.finishTextAnswer();return;}if(this.active&&!this.sources.size){this.status('Gemini Live listening…');this.feedback(this.turnBusy?'processing':'listening');}};
       part.start(start);this.playbackScheduledAt=this.clock()+Math.max(0,(start-this.context.currentTime)*1000);this.playAt=start+buffer.duration;
       this.status('Gemini Live speaking…');this.feedback('speaking');
       return true;
@@ -430,16 +442,16 @@ export class LiveVoice {
     this.diagnostics('ended',{reason:status,code:Number.isInteger(code)?code:null,wasReady,clean:details.clean??null,
       elapsedMs:Number.isFinite(this.launchAt)?Math.round(performance.now()-this.launchAt):null});
     if(this.model)this.trace?.record({route:'Gemini connection',model:this.model,profile:this.profile,purpose:'Live session ended',media:'WebSocket',status,code});
-    clearTimeout(this.sessionTimeout);clearTimeout(this.idle);clearTimeout(this.connectTimeout);clearTimeout(this.socketErrorTimeout);clearTimeout(this.speechPause);
+    clearTimeout(this.textTimeout);clearTimeout(this.sessionTimeout);clearTimeout(this.idle);clearTimeout(this.connectTimeout);clearTimeout(this.socketErrorTimeout);clearTimeout(this.speechPause);
     this.clearAudio();
     try{this.worklet?.disconnect();}catch{}
     this.stream?.getTracks().forEach(track=>track.stop());
     const context=this.context, closeContext=()=>{try{Promise.resolve(context?.close()).catch(()=>{});}catch{}};
-    const soundMs=wasReady?this.tone('end'):0;
+    const soundMs=wasReady&&!this.textOnly?this.tone('end'):0;
     if(soundMs)setTimeout(closeContext,soundMs);else closeContext();
     if(this.socket){this.socket.onclose=null;this.socket.onerror=null;try{this.socket.close();}catch{}}
     this.status(message);
-    const expected=['ended locally','user stopped','visibility pause','page hidden'].includes(status);
+    const expected=['ended locally','user stopped','visibility pause','page hidden','question answered'].includes(status);
     this.feedback(expected?'off':'disconnected',{...(this.liveConfig?.hosted?{message}:{}),reason:status,code:Number.isInteger(code)?code:null,wasReady,...(Number.isInteger(details.providerStatus)?{providerStatus:details.providerStatus}:{}),...(Number.isInteger(details.httpStatus)?{httpStatus:details.httpStatus}:{}),...(details.kind?{kind:details.kind}:{}),...(typeof details.clean==='boolean'?{clean:details.clean}:{}),endedUnexpectedly:!expected});
   }
 }

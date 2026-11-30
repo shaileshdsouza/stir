@@ -20,8 +20,8 @@ export function createUsage(onChange=()=>{}){
   if(rows.length>=100){rows.shift();droppedRows++;}rows.push(r);onChange();return r;
  }
  function run(purpose,endpoint,modality,category,attrs={}){const r=row(purpose,endpoint,modality,category),t=performance.now();r.profile=attrs.profile??null;r.model=attrs.model??null;return (status,extra={})=>{Object.assign(r,{status,durationMs:elapsed(t)},extra);onChange();};}
- function live(model,version,profile=null){
-  const r=row('Cook with Gemini','generativelanguage.googleapis.com/'+version+'/BidiGenerateContentConstrained','audio, optional typed text and tool results','cooking conversation');r.model=model;r.profile=profile;r.audioSecondsSent=0;r.audioSecondsReceived=0;r.frameCount={audioSent:0,audioReceived:0,textSent:0,toolResponses:0};r.completedTurns=0;r.providerUsage={basis:'snapshots; provider does not label cumulative vs delta here. Never sum or difference these automatically.',samples:[],droppedSamples:0,last:null};
+ function live(model,version,profile=null,{textOnly=false}={}){
+  const r=row(textOnly?'Ask Gemini a question':'Cook with Gemini','generativelanguage.googleapis.com/'+version+'/BidiGenerateContentConstrained',textOnly?'text input, audio reply':'audio, optional typed text and tool results',textOnly?'one-shot cooking Q&A':'cooking conversation');r.model=model;r.profile=profile;r.audioSecondsSent=0;r.audioSecondsReceived=0;r.frameCount={audioSent:0,audioReceived:0,textSent:0,toolResponses:0};r.completedTurns=0;r.providerUsage={basis:'snapshots; provider does not label cumulative vs delta here. Never sum or difference these automatically.',samples:[],droppedSamples:0,last:null};
   const t=performance.now();let sent=0,received=0,ready=false;
   return {
    ready(){ready=true;r.status='connected';onChange();},

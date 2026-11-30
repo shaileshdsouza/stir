@@ -86,7 +86,7 @@ function recordTransport(event){
 }
 function voiceFeedback({phase,reason,code,text,interim,missingAudio,firstReplyMs,timingBasis,providerStatus,httpStatus,kind,clean,wasReady,message:transportMessage}={}){
  if(phase&&Object.hasOwn(settledPhases,phase)){
-  const label=settledPhases[phase];setImportedVoiceStatus(label,!['off','disconnected'].includes(phase));set('inline-phase',label);set('strip-mic',label);set('voice-state',label);
+  const label=live?.textOnly&&live?.active?(phase==='speaking'?'Gemini speaking · mic off':'Gemini answer · mic off'):settledPhases[phase];setImportedVoiceStatus(label,!['off','disconnected'].includes(phase));set('inline-phase',label);set('strip-mic',label);set('voice-state',label);
   $('voice-state').dataset.on=String(!['off','disconnected'].includes(phase));
  }
  if(interim&&text){set('heard-preview','Hearing: '+text);show('heard-preview',true);}
@@ -151,7 +151,7 @@ const switchVoice=el('button');
 switchVoice.type='button';switchVoice.hidden=true;
 $('import-voice-toggle').after(switchVoice);
 switchVoice.onclick=()=>{if(browser.active)startLive();else startBrowserVoice();};
-let deviceSpeech='check',deviceLocale=null,deviceProbe=0,hybridTurn=null,hybridHandoff=null;
+let deviceSpeech='check',deviceLocale=null,deviceProbe=0,deviceUsed=false,hybridTurn=null,hybridHandoff=null;
 const deviceButton=el('button','Use on-device voice');
 deviceButton.type='button';deviceButton.hidden=true;
 switchVoice.after(deviceButton);
@@ -162,8 +162,13 @@ const hybridGemini=el('button','Send this question to Gemini'), hybridDecision=e
 hybridGemini.type=hybridDecision.type='button';hybridActions.append(hybridGemini,hybridDecision);hybridPanel.append(hybridMessage,hybridActions);
 $('import-voice-notice').after(hybridPanel);
 const decisionBridge=createDecisionBridge(async body=>{
+ const finish=usage.run('Clarify voice intent','/api/voice-intent','text','optional Decision classification');
+ try{
  const response=await fetch('/api/voice-intent',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(4500),body:JSON.stringify(body)});
- return response.ok?response.json():null;
+ const result=response.ok?await response.json():null;
+ finish(response.ok?'received':'rejected',{httpStatus:response.status});
+ return result;
+ }catch{finish('connection error');return null;}
 });
 const hybridContext=()=>{const c=imports.context();return c&&imports.started?{step:c.step,title:c.title,instruction:c.instruction,timerOffered:imports.hasPendingTimer===true}:null;};
 function isCurrentHybridTurn(turn){
@@ -172,6 +177,7 @@ function isCurrentHybridTurn(turn){
 }
 function clearHybridTurn(){hybridTurn=null;hybridHandoff=null;hybridPanel.hidden=true;}
 function paintHybridOptions(){
+ deviceButton.textContent=deviceUsed?'Resume on-device voice':'Use on-device voice';
  deviceButton.hidden=deviceSpeech!=='available'||browser.active||!!live?.active;
  if(!isCurrentHybridTurn(hybridTurn)){if(hybridTurn&&!hybridHandoff)clearHybridTurn();return;}
  hybridPanel.hidden=false;
@@ -223,6 +229,7 @@ function startBrowserVoice(mode='browser'){
  if(!browser.supported||(mode==='device'&&deviceSpeech!=='available'))return;
  if(live?.active)live.close('Switched to browser voice.','user stopped');
  dismissRecovery();
+ if(mode==='device')deviceUsed=true;
  pendingSetupPrompt=imports.started?imports.command('repeat',{locale:voiceLanguage()}):null;
  browser.start({recognition:mode,locale:mode==='device'?deviceLocale:null});
  paintVoiceRoute();
@@ -231,8 +238,8 @@ function startBrowserVoice(mode='browser'){
 function paintVoiceRoute(){
  const active=!!live?.active||browser.active;
  const gemini=canStartLive('free')&&!hostedPaidOffered;
- const label=active?'Turn mic off':gemini?(hostedAttempted?'Reconnect Gemini':'Talk to Stir'):browser.supported?'Start browser voice':'Voice unavailable';
- set('import-voice-toggle',liveConfig.hosted?label:(active?'Turn mic off':'Talk to Stir'));
+ const label=active?(live?.textOnly?'Stop Gemini answer':'Turn mic off'):gemini?(hostedAttempted?'Reconnect Gemini':'Talk to Stir'):browser.supported?'Start browser voice':'Voice unavailable';
+ set('import-voice-toggle',liveConfig.hosted?label:(active?(live?.textOnly?'Stop Gemini answer':'Turn mic off'):'Talk to Stir'));
  $('import-voice-toggle').disabled=liveConfig.hosted&&!active&&!gemini&&!browser.supported;
  switchVoice.hidden=!liveConfig.hosted||(browser.active?!gemini:(!browser.supported||!gemini&&!live?.active));
  switchVoice.textContent=browser.active?'Switch to Gemini':live?.active?'Switch to browser voice':'Use browser voice';
@@ -244,7 +251,7 @@ function paintProfile(){
  profileControl.disabled=true;
  if(liveConfig.hosted){
   const left=hostedRemaining===null?'Up to '+hostedBrowserLimit+' voice starts per browser, subject to shared availability.':(hostedBrowserLimit-hostedRemaining)+' of '+hostedBrowserLimit+' voice starts used'+(hostedRemaining===0?' on this browser.':' · free voice up to 3 minutes.');
-  const mode=browser.active?(browser.mode==='device'?'On-device voice: recognizes speech on this device and guides the recipe. Questions are only sent to Gemini if you choose.':'Browser voice: reads recipe steps and handles supported cooking questions; it isn’t Gemini.'):live?.active?'Gemini Live: ask cooking questions out loud.':'Guided Cook: follow the recipe or type without using a Gemini session.';
+  const mode=browser.active?(browser.mode==='device'?'On-device voice: recognizes speech on this device and guides the recipe. Questions are only sent to Gemini if you choose.':'Browser voice: reads recipe steps and handles supported cooking questions; it isn’t Gemini.'):live?.active?(live.textOnly?'Gemini is answering your text. The microphone is off.':'Gemini Live: ask cooking questions out loud.'):'Guided Cook: follow the recipe or type without using a Gemini session.';
   set('import-voice-notice',mode+' '+(hostedBlocked&&hostedRemaining!==0?'Gemini’s shared preview allowance is unavailable.':left));
  }
  if(browser.active&&browser.mode==='device')set('import-voice-notice','On-device voice: recognition and available read-aloud voices run on this device. Sending a transcript to Gemini or the optional clarification service is your choice.');
@@ -714,16 +721,15 @@ function startLive(profile='free',handoff=null){
  if(!liveConfig.hosted&&!hybridHandoff){connectLive(profile);return;}
  const backup=profile==='paid';
  voiceConsent.dataset.profile=profile;
- set('voice-consent-title',backup?'Try backup voice':'Talk to Stir');
- set('voice-consent-start',backup?'Start backup voice':'Start free voice');
+ set('voice-consent-title',hybridHandoff?'Ask Gemini this question':backup?'Try backup voice':'Talk to Stir');
+ set('voice-consent-start',hybridHandoff?'Send question':backup?'Start backup voice':'Start free voice');
  set('voice-consent-limit','Ask cooking questions out loud. Up to '+hostedBrowserLimit+' starts per browser. Free voice runs up to 3 minutes per start, subject to shared availability.');
  show('voice-consent-free',!backup);
- show('voice-consent-auto-paid',!backup&&liveConfig.hostedAutoPaid);
+ show('voice-consent-auto-paid',!hybridHandoff&&!backup&&liveConfig.hostedAutoPaid);
  show('voice-consent-paid',backup);
  handoffDisclosure.hidden=!hybridHandoff;
- if(hybridHandoff&&!liveConfig.hosted)handoffDisclosure.textContent='This sends the displayed question and microphone audio to Google through your configured Gemini project. The local preview’s hosted session limit does not apply.';
- else handoffDisclosure.textContent='This sends the displayed question to Gemini after voice connects.';
- show('voice-consent-free',!backup&&liveConfig.hosted);
+ handoffDisclosure.textContent=liveConfig.hosted?'Send the displayed question and relevant recipe text to Google’s Free tier, which may use the text to improve its services. This uses one Free session. No microphone audio is sent and no paid backup will start.':'Send the displayed question and relevant recipe text to Google through your configured Free project. No microphone audio is sent.';
+ show('voice-consent-free',!hybridHandoff&&!backup&&liveConfig.hosted);
  voiceConsent.showModal();
 }
 function sendHybridQuestion(){
@@ -741,7 +747,7 @@ function connectLive(profile){
  if(liveConfig.hosted){hostedPaidOffered=false;hostedAttempted=true;}
  lockedProfile=profile;paintProfile();
  browser.stop();
- live=new LiveVoice({usage,profile,cookId,liveConfig:{...liveConfig,model:liveConfig.hosted?liveConfig.model:modelControl.value},trace,onSessionQuota:(n,route)=>{if(Number.isInteger(n)&&n>=0&&n<=hostedBrowserLimit){hostedRemaining=n;if(route==='paid'||route==='free'){set('import-voice-route',route==='paid'?'Paid backup · Stir’s credits':'Free voice');show('import-voice-route',true);}paintProfile();}},onReady:()=>{paintProfile();if(sendHybridQuestion())return;if(imports.started){imports.startVideoForVoice();narrateImportedCue(imports.command('repeat',{locale:voiceLanguage()}));return;}if(voiceSetting()==='auto'){set('reply','Speak in the language you prefer. I’ll follow each turn.');return;}const q=timerConfirmation(state);const coach=stepCoaching(state,voiceLanguage());const cue=setupPrompt(state)?.id==='appliance'?buildNarration(state,voiceLanguage()).intro:setupPrompt(state)?.line??coach?.text;if(q&&cue)activeTimerPrompt=q.id;if(cue)localAlert(cue,'local prepared narration');},language:liveLanguage(),detail:'teach',toneEnabled:()=>$('connection-tones').checked,onDiagnostic:recordTransport,onFeedback:info=>{if(liveConfig.hosted&&info?.kind==='hosted-free-quota'){hostedPaidOffered=true;paintProfile();}if(liveConfig.hosted&&['hosted-browser','hosted-network','hosted-pilot'].includes(info?.kind)){hostedBlocked=true;if(info.kind==='hosted-browser')hostedRemaining=0;paintProfile();}voiceFeedback(info);},onStatus:(msg,active,speaking)=>{voiceStatus(msg,active,speaking);paintProfile();},onHeard:t=>{lastActivity=Date.now();set('heard','You: '+t);show('heard',true);},onReply:t=>{if(!localSpeaking)set('reply',t);},onCommand:(t,meta)=>{
+ live=new LiveVoice({usage,profile,cookId,textOnly:questionOnly,liveConfig:{...liveConfig,hostedAutoPaid:!questionOnly&&liveConfig.hostedAutoPaid,model:liveConfig.hosted?liveConfig.model:modelControl.value},trace,onSessionQuota:(n,route)=>{if(Number.isInteger(n)&&n>=0&&n<=hostedBrowserLimit){hostedRemaining=n;if(route==='paid'||route==='free'){set('import-voice-route',route==='paid'?'Paid backup · Stir’s credits':'Free voice');show('import-voice-route',true);}paintProfile();}},onReady:()=>{paintProfile();if(questionOnly){if(!sendHybridQuestion())live.close('No question was sent. The microphone is off.','ended locally');return;}if(imports.started){imports.startVideoForVoice();narrateImportedCue(imports.command('repeat',{locale:voiceLanguage()}));return;}if(voiceSetting()==='auto'){set('reply','Speak in the language you prefer. I’ll follow each turn.');return;}const q=timerConfirmation(state);const coach=stepCoaching(state,voiceLanguage());const cue=setupPrompt(state)?.id==='appliance'?buildNarration(state,voiceLanguage()).intro:setupPrompt(state)?.line??coach?.text;if(q&&cue)activeTimerPrompt=q.id;if(cue)localAlert(cue,'local prepared narration');},language:liveLanguage(),detail:'teach',toneEnabled:()=>$('connection-tones').checked,onDiagnostic:recordTransport,onFeedback:info=>{if(liveConfig.hosted&&info?.kind==='hosted-free-quota'){hostedPaidOffered=true;paintProfile();}if(liveConfig.hosted&&['hosted-browser','hosted-network','hosted-pilot'].includes(info?.kind)){hostedBlocked=true;if(info.kind==='hosted-browser')hostedRemaining=0;paintProfile();}voiceFeedback(info);},onStatus:(msg,active,speaking)=>{voiceStatus(msg,active,speaking);paintProfile();},onHeard:t=>{lastActivity=Date.now();set('heard','You: '+t);show('heard',true);},onReply:t=>{if(!localSpeaking)set('reply',t);},onCommand:(t,meta)=>{
   if(questionOnly){
    if(liveConfig.hosted&&confirmedHostedAction(t,meta?.timerTranscript)==='stop listening'){live?.close('Microphone off.');return 'Microphone off.';}
    if(outsideCookingScope(t)||outsideCookingScope(meta?.heard))return 'No action. In the current language, say briefly that Stir only helps with cooking.';

@@ -23,6 +23,7 @@ export function routeHybridTurn(value,{timerOffered=false,reviewed=false}={}){
  if(yes.test(text))return timerOffered?{kind:'local',command:'confirm timer'}:{kind:'clarify',decision:false};
  if(no.test(text))return timerOffered?{kind:'local',command:'no'}:{kind:'clarify',decision:false};
  if(commands.has(text))return {kind:'local',command:commands.get(text)};
+ if(/^(?:do|does|did|can|could|should|would|is|are|was|were|when|what|why|how)\b/u.test(text)&&(original.endsWith('?')||/^(?:do|does|should|are|is) (?:the|these|this|it|i|we)\b.*\b(?:eggs?|sauce|tomato\w*|cook(?:ed|ing)?|simmer|heat|add|put|dough|boil)\b/u.test(text)))return {kind:'question'};
  if(ambiguity.test(text))return {kind:'clarify',decision:true};
  return culinary.test(text)||original.endsWith('?')?{kind:'question'}:{kind:'clarify',decision:true};
 }
