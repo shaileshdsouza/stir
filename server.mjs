@@ -21,7 +21,7 @@ const liveVersion = process.env.GEMINI_LIVE_API_VERSION==='v1alpha'?'v1alpha':'v
 const modelValid=/^[a-zA-Z0-9._-]{3,80}$/.test(model);
 const paths = {
   '/':'index.html','/round.css':'round.css','/round.mjs':'round.mjs','/shak.mjs':'shak.mjs','/usage.mjs':'usage.mjs',
-  '/narration.mjs':'narration.mjs','/trace.mjs':'trace.mjs','/live.mjs':'live.mjs','/voice.mjs':'voice.mjs','/hybrid-voice.mjs':'hybrid-voice.mjs','/mic-worklet.js':'mic-worklet.js',
+  '/narration.mjs':'narration.mjs','/trace.mjs':'trace.mjs','/live.mjs':'live.mjs','/voice.mjs':'voice.mjs','/hybrid-voice.mjs':'hybrid-voice.mjs','/clip-inspection.mjs':'clip-inspection.mjs','/mic-worklet.js':'mic-worklet.js',
   '/recovery.mjs':'recovery.mjs','/demo-script.mjs':'demo-script.mjs','/demo-cost.mjs':'demo-cost.mjs',
   '/dish-shakshuka.webp':'dish-shakshuka.webp','/dish-guacamole.webp':'dish-guacamole.webp',
   '/visual.mjs':'visual.mjs','/capsicum.svg':'capsicum.svg','/capsicum-photo.jpg':'capsicum-photo.jpg',
