@@ -374,7 +374,7 @@ function paint(){
  show('hero',!imported);show('import-form',!imported);
  show('timing-panel',stage==='cook'||stage==='done');
  show('recipe-footer',!entry&&!imported);
- if(entry){set('hero-kicker','COOK WITH STIR');set('hero-title','Cook something.');set('hero-copy','Bring a recipe you like. Stir guides you through it, one step at a time.');}
+ if(entry){set('hero-kicker','COOK WITH STIR');set('hero-title','Cook something.');set('hero-copy','A hands-free guide for your next recipe.');}
  else if(imported){set('hero-kicker','GUIDED COOK');set('hero-title','Your kitchen.');set('hero-copy','Follow the current step, with your source beside it.');}
  else {set('hero-kicker','SAMPLE COOK');set('hero-title','Shakshuka.');set('hero-copy','Tomatoes, capsicum and eggs in one pan.');}
  show('hero-art',!entry&&!imported);
@@ -549,21 +549,40 @@ $('mic').onclick=()=>{if(browser.active)browser.stop();else if(!live?.active)bro
 $('interrupt').onclick=()=>browser.interrupt();
 liveButton.onclick=()=>{if(live?.active)live.close();else startLive();};
 $('import-paid-backup').onclick=()=>startLive('paid');
-function startLive(profile='free'){
- show('import-voice-route',false);
+const voiceConsent=$('voice-consent');
+$('voice-consent-cancel').onclick=()=>voiceConsent.close();
+$('voice-consent-form').onsubmit=event=>{
+ event.preventDefault();
+ if(!voiceConsent.open)return;
+ const profile=voiceConsent.dataset.profile;
+ voiceConsent.close();
+ if(liveConfig.hosted&&canStartLive(profile))connectLive(profile);
+};
+function canStartLive(profile){
  const backup=profile==='paid';
- if((backup?(!liveConfig.hosted||!hostedPaidOffered):!available.free)||live?.active||(imports.active&&!imports.started))return;
- if(liveConfig.hosted){
-  if(hostedRemaining===0||hostedBlocked)return;
-  const consent=backup?'Start a paid backup voice session of up to 10 minutes? It uses Stir’s limited demo credits, not yours. Audio goes to Google. Guided Cook and the recipe timer stay available when the voice session ends.':'Start one of your two 3-minute Gemini Live preview sessions? Your microphone audio is sent to Google on its Free tier and may be used to improve Google’s products. Don’t share sensitive information. You can use Guided Cook without Gemini.'+(liveConfig.hostedAutoPaid?' If Free voice hits Google’s quota, Stir may use one paid backup session on its own demo credits, for up to 10 minutes.':'');
-  if(!window.confirm(consent))return;
-  hostedPaidOffered=false;
- }
+ return !(backup?(!liveConfig.hosted||!hostedPaidOffered):!available.free)&&!live?.active&&(!imports.active||imports.started)&&(!liveConfig.hosted||(!hostedBlocked&&hostedRemaining!==0));
+}
+function startLive(profile='free'){
+ if(!canStartLive(profile))return;
+ if(!liveConfig.hosted){connectLive(profile);return;}
+ if(voiceConsent.open)return;
+ const backup=profile==='paid';
+ voiceConsent.dataset.profile=profile;
+ set('voice-consent-title',backup?'Try backup voice':'Talk to Stir');
+ set('voice-consent-start',backup?'Start backup voice':'Start free voice');
+ show('voice-consent-free',!backup);
+ show('voice-consent-auto-paid',!backup&&liveConfig.hostedAutoPaid);
+ show('voice-consent-paid',backup);
+ voiceConsent.showModal();
+}
+function connectLive(profile){
+ show('import-voice-route',false);
+ if(liveConfig.hosted)hostedPaidOffered=false;
  lockedProfile=profile;paintProfile();
  browser.stop();
  live=new LiveVoice({usage,profile,cookId,liveConfig:{...liveConfig,model:liveConfig.hosted?liveConfig.model:modelControl.value},trace,onSessionQuota:(n,route)=>{if(Number.isInteger(n)&&n>=0&&n<=2){hostedRemaining=n;if(route==='paid'){set('import-voice-route','Using backup voice');show('import-voice-route',true);}paintProfile();}},onReady:()=>{paintProfile();if(voiceSetting()==='auto'){set('reply','Speak in the language you prefer. I’ll follow each turn.');return;}if(imports.active){const first=imports.command('repeat');if(first&&!live.cueSetup(first,'imported recipe step'))localAlert(first,'local prepared narration');return;}const q=timerConfirmation(state);const coach=stepCoaching(state,voiceLanguage());const cue=setupPrompt(state)?.id==='appliance'?buildNarration(state,voiceLanguage()).intro:setupPrompt(state)?.line??coach?.text;if(q&&cue)activeTimerPrompt=q.id;if(cue)localAlert(cue,'local prepared narration');},language:liveLanguage(),detail:'teach',toneEnabled:()=>$('connection-tones').checked,onDiagnostic:recordTransport,onFeedback:info=>{if(liveConfig.hosted&&info?.kind==='hosted-free-quota'){hostedPaidOffered=true;paintProfile();}if(liveConfig.hosted&&['hosted-browser','hosted-network','hosted-pilot'].includes(info?.kind)){hostedBlocked=true;if(info.kind==='hosted-browser')hostedRemaining=0;paintProfile();}voiceFeedback(info);},onStatus:(msg,active,speaking)=>{voiceStatus(msg,active,speaking);paintProfile();},onHeard:t=>{lastActivity=Date.now();set('heard','You: '+t);show('heard',true);},onReply:t=>{if(!localSpeaking)set('reply',t);},onCommand:(t,meta)=>liveConfig.hosted?hostedCommand(t,meta):runText(t,{cloud:true})});live.start();
 };
-function pause(){if(live?.active)live.close('Gemini paused because you left this tab.','visibility pause');if(browser.active)browser.stop('Microphone paused because you left this tab.');}
+function pause(){if(voiceConsent.open)voiceConsent.close();if(live?.active)live.close('Gemini paused because you left this tab.','visibility pause');if(browser.active)browser.stop('Microphone paused because you left this tab.');}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();else paintTimers(Date.now());});window.addEventListener('pagehide',pause);
 setInterval(()=>{
  const now=Date.now();

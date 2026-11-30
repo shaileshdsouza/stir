@@ -18,7 +18,7 @@ try{
  const cmd=(method,params={})=>new Promise((res,rej)=>{const n=++id;pending.set(n,[res,rej]);ws.send(JSON.stringify({id:n,method,params}));});
  if(process.env.STIR_VERIFIED_COVER_TEST){
   const fileMap={
-   'https://natashaskitchen.com/wp-content/uploads/2021/09/Breakfast-Shakshuka-SQ-1-500x375.jpg':'/tmp/stir-shak-original-dish.jpg',
+   'https://natashaskitchen.com/wp-content/uploads/2021/09/Breakfast-Shakshuka-SQ-1.jpg':process.env.STIR_SHAK_COVER_FIXTURE??'/tmp/stir-shak-original-dish.jpg',
    'https://i.ytimg.com/vi/QOUd3lvuhMM/hqdefault.jpg':'/tmp/stir-shak-creator.jpg'
   };
   const sources=Object.fromEntries(await Promise.all(Object.entries(fileMap).map(async([url,path])=>[url,(await readFile(path)).toString('base64')])));

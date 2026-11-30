@@ -3,13 +3,16 @@ import test from 'node:test';
 import worker from '../cloudflare-worker.mjs';
 
 const origin='https://stir.example';
-const env={ASSETS:{fetch:async()=>new Response('<main>Stir</main>',{headers:{'content-type':'text/html'}})}};
+const env={ASSETS:{fetch:async()=>new Response('<main>Stir<input id="import-url"><!-- hosted-import-note --></main>',{headers:{'content-type':'text/html'}})}};
 const invoke=(path,options={})=>worker.fetch(new Request(origin+path,options),env);
 const post=(path,data,from=origin)=>invoke(path,{method:'POST',headers:{origin:from,'content-type':'application/json'},body:JSON.stringify(data)});
 
 test('hosted preview is clearly labeled, keyless, and blocks unrelated asset paths',async()=>{
  const page=await invoke('/');
- assert.match(await page.text(),/Hosted demo/);
+ const body=await page.text();
+ assert.match(body,/This preview supports the two examples below/);
+ assert.match(body,/aria-describedby="hosted-import-note"/);
+ assert.doesNotMatch(body,/Hosted demo|<!-- hosted-import-note -->/);
  assert.match(page.headers.get('content-security-policy'),/frame-ancestors 'none'/);
  assert.equal((await (await invoke('/api/status')).json()).gemini,false);
  for(const path of ['/api/token','/api/video-analysis'])assert.equal((await invoke(path)).status,403);

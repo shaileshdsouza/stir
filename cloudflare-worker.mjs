@@ -47,7 +47,7 @@ export default {async fetch(request,env){
  const upstream=await env.ASSETS.fetch(new Request(new URL(p,u),{method,headers:request.headers}));
  const h=new Headers(upstream.headers);for(const [key,value] of Object.entries(H))h.set(key,value);
  if(name==='index.html'&&method==='GET'&&upstream.ok){
-  const body=(await upstream.text()).replace('</main>', '<p class="hosted-preview-scope">Hosted demo: try the two examples below the link field. Arbitrary-link import isn’t available here.</p></main>');
+  const body=(await upstream.text()).replace('<!-- hosted-import-note -->', '<p class="hosted-preview-scope" id="hosted-import-note">This preview supports the two examples below.</p>').replace('id="import-url"', 'id="import-url" aria-describedby="hosted-import-note"');
   h.delete('content-length');h.delete('etag');
   return new Response(body,{status:200,headers:h});
  }

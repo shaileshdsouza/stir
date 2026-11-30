@@ -290,3 +290,36 @@ body[data-imported=true] .hosted-preview-scope{display:none}
  body[data-imported=true] .mast #journey{display:none}
  #import-output .import-cook-header .import-dish-copy{padding-block:.25rem}
 }
+
+/* The entry screen has one link field and two quiet, photo-led shortcuts. */
+body[data-cook=source][data-imported=false] .hero{min-height:0;text-align:center;margin-bottom:1.15rem}
+body[data-cook=source][data-imported=false] .hero :is(.eyebrow,h1,p){margin-inline:auto}
+body[data-cook=source][data-imported=false] .hero .eyebrow{margin-block:0 .45rem}
+.recipe-examples #examples-heading{font:720 .94rem system-ui;letter-spacing:0;margin:0 0 .65rem}
+.example-grid{gap:.8rem}
+.recipe-example{display:grid;grid-template-columns:1fr;grid-template-rows:auto 1fr;gap:0;padding:0;overflow:hidden;text-align:left;color:var(--ink);background:#fffaf1}
+.recipe-example:hover{background:#fffdf8;border-color:#a8795c}
+.recipe-example:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.recipe-example img{width:100%;height:auto;aspect-ratio:2.2;object-fit:cover;border-radius:0;margin:0}
+.recipe-example:has(img[hidden]){grid-template-rows:1fr}
+.example-copy{position:relative;gap:.2rem;padding:.62rem 2rem .7rem .75rem}
+.example-copy strong{font:700 1.18rem/1.2 Georgia,serif}
+.example-copy>span:not(.example-arrow){color:#624b3d;font-size:.75rem}
+.example-arrow{position:absolute;right:.72rem;top:.66rem;color:var(--accent);font-size:1.1rem}
+.example-credits{font-size:.72rem;color:#654e3c;margin-top:.68rem}
+.example-credits summary{width:max-content;cursor:pointer}
+#import-form .hosted-preview-scope{margin:.5rem 0 0;text-align:left;font-size:.78rem}
+.recipe-preview-header h2{font-size:clamp(1.95rem,4vw,3.05rem);text-wrap:pretty}
+@media(max-width:520px){
+ .example-grid{gap:.55rem}
+ .recipe-example img{aspect-ratio:1.7}
+ .example-copy{padding:.58rem 1.35rem .65rem .55rem}
+ .example-arrow{right:.4rem}
+}
+
+/* Hosted voice consent: native modal focus management, themed like Guided Cook. */
+#voice-consent{width:min(31rem,calc(100% - 2rem));max-height:calc(100vh - 2rem);max-height:calc(100dvh - 2rem);overflow:auto;padding:clamp(1.25rem,5vw,2rem);border:1px solid var(--line);border-radius:18px;color:var(--ink);background:var(--panel);box-shadow:0 20px 70px #281d144d}
+#voice-consent::backdrop{background:#281d148c}
+#voice-consent .eyebrow{margin-top:0}
+#voice-consent-description p{margin:.7em 0}
+#voice-consent .actions{justify-content:flex-end;margin-top:1.25rem;gap:.65rem}

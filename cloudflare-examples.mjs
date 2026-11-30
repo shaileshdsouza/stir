@@ -30,6 +30,6 @@ const recipes=[
   'Crush the tomatoes in the pan with their juices. Add salt and sugar and simmer until the sauce can hold a well.',
   'Make five wells in the sauce. Crack an egg into each and season lightly.',
   'Return the sausage and add parsley. Cover and cook on low until the egg whites set. Serve with Parmesan and toast.',
- ],[{kind:'image',url:'https://natashaskitchen.com/wp-content/uploads/2021/09/Breakfast-Shakshuka-SQ-1-500x375.jpg'},videoSource(video,'Breakfast Shakshuka | Natasha’s Kitchen',538,[{title:'Add eggs',startSeconds:260,endSeconds:293}])],video),
+ ],[{kind:'image',url:'https://natashaskitchen.com/wp-content/uploads/2021/09/Breakfast-Shakshuka-SQ-1.jpg'},videoSource(video,'Breakfast Shakshuka | Natasha’s Kitchen',538,[{title:'Add eggs',startSeconds:260,endSeconds:293}])],video),
 ];
 export const examples=new Map(recipes.map(recipe=>[recipe.sourceUrl,recipe]));
