@@ -1,3 +1,4 @@
+import {knownIngredientPhoto} from './ingredient-match.mjs';
 import {countdown,createCountdownDeadline} from './countdown.mjs';
 import {selectStepClip,stepVideoURL,connectStepPlayer} from './step-video.mjs';
 const $=id=>document.getElementById(id);
@@ -55,7 +56,7 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
  }
  setInterval(tick,250);
  function fillPhoto(target,text){
-  target.replaceChildren();const photo=session.photos.get(text);
+  target.replaceChildren();const photo=knownIngredientPhoto(text)??session.photos.get(text);
   if(!photo){add(target,'small',session.photos.has(text)?'No verified ingredient photo':'Checking for an ingredient photo…');return;}
   const img=add(target,'img');img.src=photo.src;img.alt=photo.alt;img.width=80;img.height=80;
   img.onerror=()=>{target.replaceChildren();add(target,'small','Photo unavailable');};

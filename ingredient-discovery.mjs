@@ -14,8 +14,9 @@ export function selectIngredientPhoto(name,pages){
   const filename=String(p?.title??'').replace(/^File:/i,'').replace(/\.[a-z0-9]{2,5}$/i,'');
   const title=tokenise(filename);
   const hasExact=target.every((word,i)=>title[i]===word);
-  const bad=/\b(?:cream|cake|pie|soup|salad|drink|logo|brand|poster|festival|cartoon|illustration|diagram|stamp|plantation|harvest|tree|factory|packaging)\b/i;
+  const bad=/\b(?:cream|cake|pie|soup|salad|drink|logo|brand|poster|festival|cartoon|illustration|diagram|stamp|temple|church|cathedral|mosque|monument|building|skyline|mountain|lake|bridge|plantation|harvest|tree|factory|packaging)\b/i;
   const categories=plain(m?.Categories?.value);
+  if (/\b(?:categories of buildings|architecture|churches|temples|skylines|cityscapes|monuments)\b/i.test(categories))continue;
   const exactCategory=categories.split('|').some(c=>tokenise(c).join(' ')===target.join(' '));
   const food=/\b(?:food|fruit|vegetable|culinary|cooking|spice|seed|meat|ingredient|grain|dairy|legume|herb|beans|garlic|pepper|eggs|milk|salt)\b/i;
   const credit=plain(m?.Artist?.value), licenseName=plain(m?.LicenseShortName?.value);

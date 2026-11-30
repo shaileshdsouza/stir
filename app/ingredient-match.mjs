@@ -8,6 +8,8 @@ const known=[
  ['pepper',/\b(?:red (?:bell )?pepper|red capsicum)\b(?! (?:flakes|powder))/i]
 ];
 export function knownIngredientPhoto(text){
+ if(/^(?:(?:table|fine|iodized) )?salt$/.test(cleanIngredientName(text)??''))return ingredientPhotos.salt;
+
  const matches=known.filter(([,re])=>re.test(String(text)));
  if(matches.length!==1||/\b(?:onion powder|garlic powder|onion salt|garlic salt|green bell pepper|red onion|white onion|shallot)\b/i.test(text))return null;
  return ingredientPhotos[matches[0][0]]??null;

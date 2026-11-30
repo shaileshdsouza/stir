@@ -45,3 +45,10 @@ test('only a complete explicit description can become an authored guide',()=>{
  assert.equal(parseRecipeDescription('Ingredients:\nTomato\nOil\nDirections:\n1. Heat the oil in a large pan.\n2. Add the tomato and stir until soft.',source,'Pitch'),null);
  assert.equal(parseRecipeDescription('00:00 Intro\n01:00 Making eggs\n02:00 Serve',source,'Pitch'),null);
 });
+
+test('ingredient lookup rejects place names that happen to start with a food word',()=>{
+ assert.equal(knownIngredientPhoto('1/2 tsp salt').src,'/photo-salt.jpg');
+ assert.equal(knownIngredientPhoto('1/2 tsp garlic salt'),null);
+ const temple={title:'File:Salt Lake Temple UT2.jpg',imageinfo:[{mime:'image/jpeg',thumburl:'https://upload.wikimedia.org/temple.jpg',extmetadata:{Artist:{value:'Acroterion'},LicenseShortName:{value:'CC BY-SA 4.0'},Categories:{value:'Salt Lake Temple|Salt Lake City'}}}]};
+ assert.equal(selectIngredientPhoto('salt',[temple]),null);
+});

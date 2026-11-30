@@ -23,7 +23,7 @@ const paths = {
   '/recovery.mjs':'recovery.mjs','/demo-script.mjs':'demo-script.mjs','/demo-cost.mjs':'demo-cost.mjs',
   '/visual.mjs':'visual.mjs','/capsicum.svg':'capsicum.svg','/capsicum-photo.jpg':'capsicum-photo.jpg',
   '/import-ui.mjs':'import-ui.mjs','/turn-language.mjs':'turn-language.mjs','/ingredient-photos.mjs':'ingredient-photos.mjs',
-  ...Object.fromEntries(['black','herb','onion','garlic','paprika'].map(x=>['/photo-'+x+'.jpg','photo-'+x+'.jpg'])),
+  ...Object.fromEntries(['black','herb','onion','garlic','paprika','salt'].map(x=>['/photo-'+x+'.jpg','photo-'+x+'.jpg'])),
   '/ingredient-match.mjs':'ingredient-match.mjs',
   '/timer-audio.mjs':'timer-audio.mjs',
   ...Object.fromEntries(['en','hi','kn'].map(x=>['/audio/timer-'+x+'.wav','audio/timer-'+x+'.wav'])),
