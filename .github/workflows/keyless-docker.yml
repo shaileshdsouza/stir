@@ -15,7 +15,9 @@ jobs:
         env:
           GEMINI_FREE_API_KEY: ''
           STIR_PUBLIC_ORIGIN: ''
-        run: docker compose up --build -d
+        run: |
+          test ! -e .env
+          docker compose up -d
       - name: Verify home and no-key mode
         run: |
           set -eu
