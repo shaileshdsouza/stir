@@ -123,3 +123,31 @@ test('Google capacity 429 and server errors do not offer paid fallback',async t=
  assert.equal(result.status,502);assert.equal((await result.json()).kind,'hosted-provider');
  assert.equal([...w.map.keys()].some(k=>k.startsWith('paidPermit:')),false);
 });
+
+test('automatic paid makes at most one retry, only after confirmed Free quota and prior consent',async t=>{
+ const paid='fake-optional-env-test-key-12345678';
+ let calls=[];
+ const w=world(t,async(_url,req)=>{
+  const usePaid=req.headers['x-goog-api-key']===paid;
+  calls.push(usePaid?'paid':'free');
+  if(usePaid)return new Response(null,{status:503});
+  return Response.json({error:{status:'RESOURCE_EXHAUSTED',message:'Free quota exceeded'}},{status:429});
+ },{STIR_HOSTED_PAID_BACKUP_ENABLED:'1',STIR_HOSTED_PAID_BACKUP_AUTO:'1',STIR_HOSTED_GEMINI_PAID_BACKUP_API_KEY:paid});
+ const send=auto=>w.request({...options(),body:JSON.stringify({cook:crypto.randomUUID(),profile:'free',consent:true,autoBackupConsent:auto})});
+ assert.equal((await (await send(false)).json()).kind,'hosted-free-quota');
+ assert.deepEqual(calls,['free']);calls=[];
+ for(let i=0;i<3;i++)assert.equal((await (await send(true)).json()).kind,'hosted-paid-provider');
+ assert.deepEqual(calls,['free','paid','free','paid','free','paid']);calls=[];
+ assert.equal((await (await send(true)).json()).kind,'hosted-provider-quota');
+ assert.deepEqual(calls,['free']);
+});
+
+test('automatic paid readiness may return a paid credential, without extending session limits',async t=>{
+ const paid='fake-optional-env-test-key-12345678';
+ const w=world(t,async(_url,req)=>req.headers['x-goog-api-key']===paid?Response.json({name:'auth_tokens/fake-paid-credential'}):Response.json({error:{status:'RESOURCE_EXHAUSTED',details:[{'@type':'type.googleapis.com/google.rpc.QuotaFailure',violations:[{quotaMetric:'sample'}]}]}},{status:429}),{STIR_HOSTED_PAID_BACKUP_ENABLED:'1',STIR_HOSTED_PAID_BACKUP_AUTO:'1',STIR_HOSTED_GEMINI_PAID_BACKUP_API_KEY:paid});
+ const result=await w.request({...options(),body:JSON.stringify({cook:crypto.randomUUID(),profile:'free',consent:true,autoBackupConsent:true})});
+ assert.equal(result.status,200);
+ const data=await result.json();assert.equal(data.profile,'paid');assert.equal(data.remaining,1);
+ assert.ok(data.sessionExpiresAt-Date.now()<=180000);
+ assert.equal(w.map.get('paid-attempts'),1);
+});

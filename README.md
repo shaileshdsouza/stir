@@ -71,8 +71,10 @@ cannot prevent Google receiving off-topic audio before the model interprets it.
 
 If the Free project returns a confirmed Google quota error, the hosted guide
 can offer a separately opted-in paid Gemini voice session. The same cooking
-step and local timers stay running. Stir never automatically switches or
-retries on a paid key, and a generic outage does not trigger the offer.
+step and local timers stay running. A generic outage does not trigger the offer.
+The default is to ask before using backup. If the operator also sets
+`STIR_HOSTED_PAID_BACKUP_AUTO=1`, the initial voice consent discloses the
+backup and the backend may make exactly one backup attempt on confirmed quota.
 The demo can allocate at most three paid starts (including rejected attempts),
 up to three minutes per credential; these are not limits on cook length.
 The Google project’s own spend cap is separate; it may not stop in-flight usage.

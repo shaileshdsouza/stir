@@ -11,6 +11,7 @@ const keyShape=value=>/^[!-~]{30,512}$/.test(value);
 const paidKey=env=>typeof env.STIR_HOSTED_GEMINI_PAID_BACKUP_API_KEY==='string'?env.STIR_HOSTED_GEMINI_PAID_BACKUP_API_KEY.trim():'';
 export const hostedVoice=env=>Boolean(keyShape(signingKey(env))&&env.VOICE_QUOTA);
 export const paidEnabled=env=>env.STIR_HOSTED_PAID_BACKUP_ENABLED==='1'&&keyShape(paidKey(env))&&paidKey(env)!==signingKey(env);
+export const paidAutoEnabled=env=>paidEnabled(env)&&env.STIR_HOSTED_PAID_BACKUP_AUTO==='1';
 export const liveMetadata={model,models:[model],version,sessionMinutes:3,browserLimit};
 const validId=id=>/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id??'');
 const hex=buf=>Array.from(new Uint8Array(buf),x=>x.toString(16).padStart(2,'0')).join('');
@@ -45,7 +46,7 @@ export async function hostedToken(request,env,body){
  const kept=validId(prior)&&/^[a-f0-9]{64}$/.test(mac??'')&&ctEqual(mac,await signed(key,'stir-voice-visitor:'+prior));
  const browser=kept?prior:crypto.randomUUID();
  const result=await env.VOICE_QUOTA.getByName('stir-judge-voice-v1').fetch('https://quota.invalid/token',{
-  method:'POST',body:JSON.stringify({browser,profile:body.profile,network:await signed(key,'stir-voice-network:'+network)})
+  method:'POST',body:JSON.stringify({browser,profile:body.profile,autoBackupConsent:body.autoBackupConsent===true,network:await signed(key,'stir-voice-network:'+network)})
  });
  const headers=new Headers(result.headers);
  if(!kept)headers.set('set-cookie',cookieName+'='+browser+'.'+await signed(key,'stir-voice-visitor:'+browser)+'; Path=/; Max-Age=604800; Secure; HttpOnly; SameSite=Strict');
@@ -77,7 +78,7 @@ export class StirVoiceQuota {
  constructor(ctx,env){this.storage=ctx.storage;this.env=env;}
  async fetch(req){
   if(!hostedVoice(this.env)||req.method!=='POST')return problem(403,'Gemini Live preview is not enabled.','hosted-disabled');
-  const {browser,network,profile}=await req.json();
+  const {browser,network,profile,autoBackupConsent}=await req.json();
   const paid=profile==='paid';
   if(!['free','paid'].includes(profile)||(paid&&!paidEnabled(this.env)))return problem(403,'This voice provider is unavailable.','paid-disabled');
   if(!validId(browser)||!/^[\da-f]{64}$/.test(network??''))return problem(400,'Invalid voice session.','invalid-session');
@@ -118,6 +119,10 @@ export class StirVoiceQuota {
    kv.put('active',active.map(v=>v.id===id?{id,expires:v.expires,pending:false}:v));
    return browserLimit-kv.get(keys[0]);
   });
+  if(remaining==='offer'&&autoBackupConsent===true&&paidAutoEnabled(this.env)){
+   // Reuse the same atomic gate: one paid attempt, no further provider retry.
+   return this.fetch(new Request('https://quota.invalid/token',{method:'POST',body:JSON.stringify({browser,network,profile:'paid'})}));
+  }
   if(remaining==='offer')return problem(429,'Google’s Free allowance is unavailable. You can choose a short paid backup session or continue with Guided Cook.','hosted-free-quota');
   if(remaining===null&&quota)return problem(429,'Google’s Free allowance is unavailable. Guided Cook is still available.','hosted-provider-quota');
   if(remaining===null&&paid)return problem(502,'Paid backup did not connect. It won’t retry automatically. Guided Cook is still available.','hosted-paid-provider');

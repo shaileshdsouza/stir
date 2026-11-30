@@ -67,13 +67,16 @@ try{
       Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:async()=>({getTracks:()=>[{stop(){}}]})}});
       window.AudioContext=class {constructor(){this.audioWorklet={addModule:async()=>{}};} resume(){return Promise.resolve();} close(){return Promise.resolve();}};
     }
-    if(${Boolean(process.env.STIR_SMOKE_PAID_BACKUP)}){
+    if(${Boolean(process.env.STIR_SMOKE_PAID_BACKUP||process.env.STIR_SMOKE_AUTO_BACKUP)}){
+      const automatic=${Boolean(process.env.STIR_SMOKE_AUTO_BACKUP)};
+      if(automatic)window.WebSocket=class{close(){}};
       const originalFetch=window.fetch.bind(window);window.__paidCalls=[];window.__confirms=[];window.__allow=true;
       window.confirm=message=>{window.__confirms.push(message);return window.__allow;};
       window.fetch=(url,opt)=>{
-       if(url==='/api/status')return Promise.resolve(Response.json({gemini:true,hostedGemini:true,profiles:{free:true,paid:false},model:'gemini-3.8-live',models:['gemini-3.8-live'],version:'v1beta'}));
+       if(url==='/api/status')return Promise.resolve(Response.json({gemini:true,hostedGemini:true,paidBackupAuto:automatic,profiles:{free:true,paid:false},model:'gemini-3.8-live',models:['gemini-3.8-live'],version:'v1beta'}));
        if(url==='/api/token'){
         const body=JSON.parse(opt.body);window.__paidCalls.push([body.profile,body.paidConsent]);
+        if(automatic){window.__autoConsent=body.autoBackupConsent;return Promise.resolve(Response.json({remaining:1,profile:'paid',version:'v1beta',model:'gemini-3.8-live',token:'auth_tokens/fake-credential',sessionExpiresAt:Date.now()+180000}));}
         return Promise.resolve(body.profile==='free'?Response.json({kind:'hosted-free-quota',error:'Google’s Free allowance is unavailable.'},{status:429}):Response.json({kind:'hosted-paid-provider',error:'Simulated paid failure'},{status:502}));
        }
        return originalFetch(url,opt);
@@ -139,6 +142,22 @@ try{
   await press('I checked the draft · open guided cook');await waitFor('Start guided cook');
   assert.equal(errs.length,0,JSON.stringify(errs));
   console.log('Chrome checked no automatic Gemini request, explicit click, review gate and guided cook with mocked response.');
+ }else if(process.env.STIR_SMOKE_AUTO_BACKUP){
+  await viewport(390,850);
+  await go('click(".example-import[data-url*=youtube]")');
+  for(let i=0;i<50;i++){if(await go('return !!$("start-import-cook")'))break;await sleep(100);}
+  await go('click("#start-import-cook");click("#begin-import-cook")');
+  const step=await go('return $("import-step-title").textContent');
+  await go('click("#import-voice-toggle")');
+  for(let i=0;i<50;i++){if(await go('return show("import-voice-route")'))break;await sleep(100);}
+  assert.deepEqual(await go('return window.__paidCalls'),[['free',false]]);
+  assert.equal(await go('return window.__autoConsent'),true);
+  assert.equal(await go('return $("import-voice-route").textContent'),'Using backup voice');
+  assert.equal(await go('return $("import-step-title").textContent'),step);
+  assert.equal(await go('return window.__confirms.length'),1);
+  assert.match(await go('return window.__confirms[0]'),/may use one paid backup session/);
+  assert.equal(errs.length,0,JSON.stringify(errs));
+  console.log('Browser mock: one initial consent, no second click or checkout, visible backup label, same recipe step.');
  }else if(process.env.STIR_SMOKE_PAID_BACKUP){
   await viewport(390,850);
   await go('click(".example-import[data-url*=youtube]")');

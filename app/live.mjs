@@ -205,14 +205,15 @@ export class LiveVoice {
       const started=performance.now(), generation=this.trace?.generation;
       const auth=this.usage?.run('Request Gemini session token','generativelanguage.googleapis.com/'+(this.liveConfig?.version??'v1beta')+'/auth_tokens','none','ephemeral authorization',{profile:this.profile,model:this.liveConfig?.model??null});
       let r,data;
-      try{r=await fetch('/api/token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cook:this.cookId,profile:this.profile,model:this.liveConfig?.model,consent:this.liveConfig?.hosted===true,paidConsent:this.liveConfig?.hosted===true&&this.profile==='paid'})});data=await r.json();auth?.(r.ok?'issued':'rejected',{httpStatus:r.status,providerHttpStatus:typeof data.providerStatus==='number'?data.providerStatus:null});}
+      try{r=await fetch('/api/token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cook:this.cookId,profile:this.profile,model:this.liveConfig?.model,consent:this.liveConfig?.hosted===true,paidConsent:this.liveConfig?.hosted===true&&this.profile==='paid',autoBackupConsent:this.liveConfig?.hostedAutoPaid===true})});data=await r.json();auth?.(r.ok?'issued':'rejected',{httpStatus:r.status,providerHttpStatus:typeof data.providerStatus==='number'?data.providerStatus:null});}
       catch(err){auth?.('connection error');if(this.trace?.generation===generation)this.trace?.record({route:'Gemini connection',model:this.liveConfig?.model,profile:this.profile,purpose:'session authorization',media:'token request; no conversation content',status:'connection error'},started);throw err;}
-      if(this.trace?.generation===generation)this.trace?.record({route:'Gemini connection',model:data.model??this.liveConfig?.model,profile:this.profile,purpose:'session authorization',media:'token request; no conversation content',status:r.ok?'token issued':'token rejected',code:data.providerStatus??r.status},started);
+      if(this.trace?.generation===generation)this.trace?.record({route:'Gemini connection',model:data.model??this.liveConfig?.model,profile:data.profile??this.profile,purpose:'session authorization',media:'token request; no conversation content',status:r.ok?'token issued':'token rejected',code:data.providerStatus??r.status},started);
       if(!r.ok){const code=data.providerStatus??r.status;
         this.close(this.liveConfig?.hosted?(data.error||'Could not open Gemini Live. Guided Cook is still available.'):(code===429?'Gemini could not open a session because of a quota limit.':'Could not open Gemini Live. Check project access or use browser voice.'),'token rejected',code,{providerStatus:data.providerStatus,httpStatus:r.status,kind:data.kind});return;}
       if(!this.active)return;
       if(this.liveConfig?.hosted){
-        this.onSessionQuota?.(data.remaining);
+        if(data.profile==='paid')this.profile='paid';
+        this.onSessionQuota?.(data.remaining,this.profile);
         if(!Number.isFinite(data.sessionExpiresAt)){this.close('Gemini did not provide a session deadline. Guided Cook remains available.','session deadline missing');return;}
         const time=Math.max(0,Math.min(180000,data.sessionExpiresAt-Date.now()));
         if(!time){this.close('The Gemini preview session expired. Guided Cook remains available.','session deadline reached');return;}
@@ -249,7 +250,7 @@ export class LiveVoice {
       const soundMs=this.tone('ready');
       this.suppressUntil=performance.now()+soundMs;
       this.diagnostics('connected',{elapsedMs:Math.round(performance.now()-this.launchAt),toneScheduled:!!soundMs});
-      this.touch();this.status('Gemini Live listening…');this.feedback('listening',{reason:'WebSocket ready and microphone capture started'});this.onReady?.();
+      this.touch();this.status(this.liveConfig?.hosted&&this.profile==='paid'?'Backup voice listening…':'Gemini Live listening…');this.feedback('listening',{reason:'WebSocket ready and microphone capture started'});this.onReady?.();
     }
     if(m.usageMetadata){this.metric?.usage(m.usageMetadata);if(this.turnTrace)this.turnTrace.usage=m.usageMetadata;}
     if(Number.isInteger(m.error?.code)&&m.error.code>=400&&m.error.code<=599){this.close('Gemini Live reported an error.','provider error',m.error.code,{providerStatus:m.error.code});return;}
