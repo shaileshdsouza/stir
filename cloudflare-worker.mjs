@@ -51,7 +51,7 @@ export default {async fetch(request,env){
  const upstream=await env.ASSETS.fetch(new Request(new URL(p,u),{method,headers:request.headers}));
  const h=new Headers(upstream.headers);for(const [key,value] of Object.entries(H))h.set(key,value);
  if(name==='index.html'&&method==='GET'&&upstream.ok){
-  const body=(await upstream.text()).replace('<!-- hosted-import-note -->', '<p class="hosted-preview-scope" id="hosted-import-note">Use a YouTube video or a recipe from a supported site.</p>').replace('id="import-url"', 'id="import-url" aria-describedby="hosted-import-note"').replace('<!-- hosted-source-list -->', '<details class="hosted-site-list"><summary>Browse recipe sites</summary><ul><li><a href="https://sallysbakingaddiction.com/" target="_blank" rel="noopener noreferrer">Sally’s Baking ↗</a></li><li><a href="https://www.budgetbytes.com/" target="_blank" rel="noopener noreferrer">Budget Bytes ↗</a></li><li><a href="https://natashaskitchen.com/" target="_blank" rel="noopener noreferrer">Natasha’s Kitchen ↗</a></li></ul><p>Some pages or videos may not have readable recipe details.</p></details>');
+  const body=(await upstream.text()).replace('<!-- hosted-import-note -->', '<p class="hosted-preview-scope" id="hosted-import-note">Use a YouTube video or a recipe from a supported site.</p>').replace('id="import-url"', 'id="import-url" aria-describedby="hosted-import-note"');
   h.delete('content-length');h.delete('etag');
   return new Response(body,{status:200,headers:h});
  }

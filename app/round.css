@@ -345,3 +345,16 @@ body[data-cook=source][data-imported=false] .hero .eyebrow{margin-block:0 .45rem
 .step-player-feature:has(iframe)>button:not([hidden]){z-index:2}
 
 #import-output .step-player-feature iframe{height:100%}
+/* Cook with the media first; keep text short and controls immediately beside it. */
+#import-output .guided-step-grid{grid-template-columns:minmax(0,2.1fr) minmax(0,1fr);gap:clamp(.75rem,2vw,1.4rem)}
+#import-output .active-step-visual{margin:0;padding:0;background:transparent;border:0}
+#import-output .active-step-visual h4{font-size:.78rem;color:#654e3c;margin:.15rem 0 .45rem}
+#import-output .active-import-step #import-step-title{font-size:clamp(1.55rem,3.1vw,2.65rem);margin-bottom:.7rem}
+.step-video-tools{margin:.45rem 0}
+.step-video-tools button{background:transparent;min-height:38px;font-size:.77rem}
+.step-video-tools:empty{display:none}
+.example-resources{display:flex;flex-wrap:wrap;align-items:flex-start;gap:.2rem .9rem;margin-top:.6rem}
+.example-resources details{margin-top:.12rem}
+.example-resources .photo-credit{max-width:55ch}
+@media(max-width:740px){#import-output .guided-step-grid{grid-template-columns:minmax(0,1fr)}}
+#import-output .import-cook-header .import-dish-photo figcaption{position:absolute;inset:auto .25rem .25rem auto;margin:0}

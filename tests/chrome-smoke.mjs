@@ -222,8 +222,9 @@ try{
    assert.match(await go('return $("import-timer").textContent'),/0[45]:/);
    const timerBefore=await go('return $("import-timer").textContent');
    assert.match(await go('return d.querySelector(".active-step-visual").textContent'),/Play step chapter/);
-   await go('click(".active-step-visual .step-player button")');
    if(process.env.STIR_SMOKE_FOLLOW_PLAYER)await sleep(100);
+   assert.equal(await go('return d.querySelector(".guided-step-grid").firstElementChild.matches(".active-step-visual")'),true);
+   assert.equal(await go('return !d.querySelector(".active-step-visual .step-player > .step-video-tools")&&!!d.querySelector(".step-video-tools button")'),true);
    assert.match(await go('return d.querySelector(".active-step-visual iframe").src'),/start=103&end=145/);
    await go('click(".import-persistent-controls button:last-child")');
    assert.match(await go('return $("import-output").textContent'),/STEP 2 OF 5/);
@@ -231,12 +232,22 @@ try{
     assert.equal(await go('return d.querySelector(".active-step-visual iframe")===window.__videoFrame'),true);
     assert.deepEqual(await go('return window.__chapters.at(-1)'),{videoId:'QOUd3lvuhMM',startSeconds:145,endSeconds:170});
    }else assert.match(await go('return d.querySelector(".active-step-visual iframe").src'),/start=145&end=170/);
-   assert.equal(await go('return !$("import-timer").hidden'),true);
+   assert.equal(await go('return !$("import-timer").hidden&&$("import-status").textContent===""'),true);
    assert.ok(timerBefore);
+   if(process.env.STIR_SMOKE_FOLLOW_PLAYER){
+    await go('click("#import-voice-toggle")');
+    for(let i=0;i<30;i++){if(await go('return $("import-voice-state").textContent==="Listening"'))break;await sleep(100);}
+    await go('window.__voice("next")');await sleep(150);
+    assert.match(await go('return $("import-output").textContent'),/STEP 3 OF 5/);
+    assert.deepEqual(await go('return window.__chapters.at(-1)'),{videoId:'QOUd3lvuhMM',startSeconds:170,endSeconds:222});
+    await go('click("#import-voice-toggle");click(".import-persistent-controls button:first-child")');
+   }
    await go('click(".import-persistent-controls button:first-child")');
    assert.match(await go('return $("import-output").textContent'),/STEP 1 OF 5/);
    for(let i=0;i<4;i++)await go('click(".import-persistent-controls button:last-child")');
    assert.match(await go('return $("import-output").textContent'),/STEP 5 OF 5.*Finish cook/is);
+   await go('click(".step-video-tools button")');
+   assert.equal(await go('return !d.querySelector(".active-step-visual iframe")&&show("import-output")'),true);
    await go('click(".import-persistent-controls button:last-child")');
    assert.match(await go('return d.querySelector(".import-finish-notice").textContent'),/timer is still running/i);
    await go('click(".import-finish-notice button:first-of-type")');
