@@ -25,7 +25,7 @@ function sharedPublisherAction(step,chapter){
 export function selectStepClip(step,media){
  if(!step||!media)return null;
  const valid=c=>c&&Number.isInteger(c.startSeconds)&&Number.isInteger(c.endSeconds)&&c.startSeconds>=0&&c.endSeconds>c.startSeconds;
- const names=new Set([step.title,step.text].map(normalize).filter(x=>x.length>=8&&!/^step \d+$/.test(x)));
+ const names=new Set([step.chapter,step.title,step.text].map(normalize).filter(x=>x.length>=8&&!/^step \d+$/.test(x)));
  const matches=(media.chapters??[]).filter(c=>valid(c)&&names.has(normalize(c.title)));
  if(matches.length===1)return {kind:'publisher',...matches[0]};
  if(!matches.length){

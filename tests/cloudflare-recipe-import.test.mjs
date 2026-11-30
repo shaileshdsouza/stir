@@ -56,3 +56,9 @@ test('never invents steps when YouTube recipe linkage cannot be verified',async(
  assert.equal(result.videoId,id);
  assert.equal(result.recipe,undefined);
 });
+test('uses an exact primary publisher video when a verified recipe omits Recipe.video',async()=>{
+ const jsonRecipe=recipe().replace(/,"video":\{[^{}]*\}/,'');
+ const provided='<head><meta property="og:video" content="https://www.youtube.com/embed/'+id+'"></head>'+jsonRecipe;
+ const result=await importHostedSource(youtube,async url=>url===youtube?html(player('Full recipe: '+page)):html(provided));
+ assert.equal(result.recipe.videoEntry,youtube);
+});

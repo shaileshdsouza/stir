@@ -325,3 +325,19 @@ body[data-cook=source][data-imported=false] .hero .eyebrow{margin-block:0 .45rem
 #voice-consent .actions{justify-content:flex-end;margin-top:1.25rem;gap:.65rem}
 .hosted-site-list{color:#654e3c;font-size:.76rem;margin-top:.4rem}
 .hosted-site-list summary{cursor:pointer;width:max-content}
+#import-output .guided-step-grid{grid-template-columns:minmax(0,.84fr) minmax(0,1.26fr);align-items:start}
+.import-persistent-controls{margin-block:.8rem;gap:.45rem}
+.import-persistent-controls button,.import-timer-row button{min-height:44px}
+.import-timer-row{margin:.75rem 0}
+.import-timer-row p,.import-kitchen-tip p{margin:.25rem 0}
+.import-kitchen-tip{margin:.8rem 0;color:#584739;font-size:.87rem;border-inline-start:2px solid var(--line);padding-inline-start:.65rem}
+.import-finish-notice p{width:100%;margin:.25rem 0}
+.import-finish h3{font-size:clamp(1.8rem,4vw,2.8rem)}
+#import-output .import-dish-photo figcaption .dish-credit-icon{display:grid;place-items:center;width:22px;height:22px;padding:0;border-radius:50%;text-decoration:none;font:700 .78rem system-ui}
+.example-credits{font-size:.66rem}
+@media(max-width:740px){#import-output .guided-step-grid{grid-template-columns:minmax(0,1fr)}}
+.more-examples,.hosted-site-list{font-size:.8rem;margin-top:.65rem;color:#654e3c}
+.more-examples summary,.hosted-site-list summary{cursor:pointer;width:max-content}
+.more-examples ul,.hosted-site-list ul{margin:.25rem 0 0;padding-inline-start:1.2rem}
+.more-examples button{min-height:35px;text-align:left}
+.hosted-site-list p{margin:.35rem 0 0}

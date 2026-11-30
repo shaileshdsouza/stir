@@ -118,7 +118,8 @@ try{
   await checkRails();await screenshot('desktop');
   assert.equal(await go('click("#open-test-tools");return $("test-tools").open&&$("usage").open'),true);
   assert.equal(await go('click("#close-test-tools");return $("test-tools").open'),false);
-  assert.equal(await go('return [...d.querySelectorAll(".example-import")].length'),2);
+  assert.equal(await go('return d.querySelectorAll(".recipe-example").length'),2);
+  assert.equal(await go('return d.querySelectorAll(".more-examples .example-import").length'),3);
   await viewport(390,844);await checkFit(390);await checkRails();await screenshot('mobile');
   await go('click("#open-test-tools");return $("test-tools").open');
   const coords=await go('const b=$("try-sample"),r=b.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,visible:r.width>0&&r.height>0}');
@@ -143,7 +144,7 @@ try{
   console.log('Chrome checked no automatic Gemini request, explicit click, review gate and guided cook with mocked response.');
  }else if(process.env.STIR_SMOKE_AUTO_BACKUP){
   await viewport(390,850);
-  await go('click(".example-import[data-url*=youtube]")');
+  await go('click(".recipe-example[data-url*=youtube]")');
   for(let i=0;i<50;i++){if(await go('return !!$("start-import-cook")'))break;await sleep(100);}
   await go('click("#start-import-cook");click("#begin-import-cook")');
   const step=await go('return $("import-step-title").textContent');
@@ -165,7 +166,7 @@ try{
   console.log('Browser mock: one initial consent, no second click or checkout, visible backup label, same recipe step.');
  }else if(process.env.STIR_SMOKE_PAID_BACKUP){
   await viewport(390,850);
-  await go('click(".example-import[data-url*=youtube]")');
+  await go('click(".recipe-example[data-url*=youtube]")');
   for(let i=0;i<50;i++){if(await go('return !!$("start-import-cook")'))break;await sleep(100);}
   await go('click("#start-import-cook");click("#begin-import-cook")');
   assert.equal(await go('return show("import-paid-backup")'),false);
@@ -198,6 +199,40 @@ try{
   assert.equal(await go('return window.__micCalls'),2);
   assert.equal(errs.length,0,JSON.stringify(errs));
   console.log('Browser mock: Free attempted first, paid offered only after provider quota response, decline did nothing, explicit paid opt-in preserved the recipe step.');
+ }else if(process.env.STIR_SMOKE_RECIPE_FINISH){
+  for(const width of [1240,390]){
+   await viewport(width);
+   await go('click(".recipe-example[data-url*=youtube]")');
+   for(let i=0;i<70;i++){if(await go('return !!$("start-import-cook")'))break;await sleep(100);}
+   await go('click("#start-import-cook");click("#begin-import-cook")');
+   await checkFit(width);
+   assert.match(await go('return $("import-output").textContent'),/STEP 1 OF 5.*Start 5 min timer/is);
+   assert.match(await go('return d.querySelector(".import-kitchen-tip").textContent'),/sausage/i);
+   assert.equal(await go('return !!d.querySelector(".dish-credit-icon")&&d.querySelector(".import-persistent-controls button").disabled'),true);
+   await go('click(".import-start-timer")');
+   assert.match(await go('return $("import-timer").textContent'),/0[45]:/);
+   const timerBefore=await go('return $("import-timer").textContent');
+   assert.match(await go('return d.querySelector(".active-step-visual").textContent'),/Play step chapter/);
+   await go('click(".active-step-visual .step-player button")');
+   assert.match(await go('return d.querySelector(".active-step-visual iframe").src'),/start=103&end=145/);
+   await go('click(".import-persistent-controls button:last-child")');
+   assert.match(await go('return $("import-output").textContent'),/STEP 2 OF 5/);
+   assert.match(await go('return d.querySelector(".active-step-visual iframe").src'),/start=145&end=170/);
+   assert.equal(await go('return !$("import-timer").hidden'),true);
+   assert.ok(timerBefore);
+   await go('click(".import-persistent-controls button:first-child")');
+   assert.match(await go('return $("import-output").textContent'),/STEP 1 OF 5/);
+   for(let i=0;i<4;i++)await go('click(".import-persistent-controls button:last-child")');
+   assert.match(await go('return $("import-output").textContent'),/STEP 5 OF 5.*Finish cook/is);
+   await go('click(".import-persistent-controls button:last-child")');
+   assert.match(await go('return d.querySelector(".import-finish-notice").textContent'),/timer is still running/i);
+   await go('click(".import-finish-notice button:first-of-type")');
+   assert.equal(await go('return !!$("import-finish-title")&&!show("import-talk")&&!$("import-timer")'),true);
+   await go('click(".import-finish .primary")');
+   assert.equal(await go('return show("import-form")&&d.activeElement.id==="import-url"'),true);
+  }
+  assert.equal(errs.length,0,JSON.stringify(errs));
+  console.log('Desktop and mobile: pinned navigation, verified clip offsets and follow, tips, timer across step changes, and explicit cook finish with active timer.');
  }else if(process.env.STIR_SMOKE_HOSTED_IMPORT){
   const links=JSON.parse(process.env.STIR_SMOKE_HOSTED_IMPORT);
   for(const [link,title] of links){
@@ -233,7 +268,7 @@ try{
     await cmd('Page.reload',{ignoreCache:true});
     for(let i=0;i<60;i++){if(await go('return $("checks")?.children.length===14'))break;await sleep(70);}
    }
-   await clickAt('.example-import[data-url*="youtube.com"]');
+   await clickAt('.recipe-example[data-url*="youtube.com"]');
    let title='';
    for(let i=0;i<100;i++){title=await go('return $("import-recipe-title")?.textContent??$("import-status").textContent');if(/Shakshuka Recipe|could not read/.test(title))break;await sleep(180);}
    assert.match(title,/Easy Breakfast Shakshuka Recipe/);

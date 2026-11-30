@@ -61,6 +61,22 @@ function searchUrls(html,host,terms){
  }
  return found.sort((a,b)=>b.overlap-a.overlap).slice(0,3).map(x=>x.url);
 }
+// Some publishers include their main video in Open Graph instead of Recipe.video.
+function matchPublisherVideo(recipe,video,html){
+ const linked=bindVideoRecipe(recipe,video);
+ if(linked||!recipe||recipe.media.some(item=>item.kind==='video'))return linked;
+ const head=html.slice(0,120000).split(/<\/head\s*>/i)[0];
+ const attrs=tag=>Object.fromEntries([...tag.matchAll(/([\w:-]+)\s*=\s*(["'])(.*?)\2/gs)].map(x=>[x[1].toLowerCase(),x[3]]));
+ const videos=new Set();
+ for(const tag of head.matchAll(/<meta\b[^<>]{0,1200}>/gi)){
+  const item=attrs(tag[0]);
+  if(!/^og:video(?::(?:url|secure_url))?$/i.test(item.property??''))continue;
+  const value=classifyRecipeSource(item.content?.replace(/&amp;/g,'&'));
+  if(value?.kind==='youtube-video')videos.add(value.url);
+ }
+ if(videos.size!==1||!videos.has(video.sourceUrl))return null;
+ return {...recipe,videoEntry:video.sourceUrl,media:[mediaForVideo(video),...recipe.media]};
+}
 function titleTerms(title){
  return (title.toLowerCase().match(/[a-z0-9]+/g)??[]).filter(t=>t.length>2&&!/^(?:the|and|with|recipe|best|easy|how|make|this|you|your|for|homemade|simple)$/.test(t)).slice(0,7);
 }
@@ -70,12 +86,12 @@ export async function importHostedSource(raw,fetcher=fetch){
  const get=loader(fetcher);
  const tryRecipe=async (url,domain)=>{
   const fetched=await get(url,'html',value=>Boolean(publisherUrl(value))&&publisherName(value.hostname)===domain&&!value.search);
-  return parseRecipeHtml(fetched.body,fetched.url.href);
+  return {recipe:parseRecipeHtml(fetched.body,fetched.url.href),html:fetched.body};
  };
  if(source.kind==='recipe-page'){
   const url=publisherUrl(source.url);
   if(!url)throw Error('This recipe site isn’t supported yet. Try a recipe from Natasha’s Kitchen, RecipeTin Eats, Sally’s Baking, Love & Lemons, or Budget Bytes.');
-  const recipe=await tryRecipe(url,publisherName(url.hostname));
+  const {recipe}=await tryRecipe(url,publisherName(url.hostname));
   if(!recipe)throw Error('Stir couldn’t find a structured recipe on that page. Try the publisher’s written recipe.');
   return {kind:'recipe',recipe};
  }
@@ -85,7 +101,7 @@ export async function importHostedSource(raw,fetcher=fetch){
  if(full){
   const {description,...info}=full;video=info;
   for(const url of recipeCandidates(description).map(publisherUrl).filter(Boolean).slice(0,2)){
-   try{const recipe=bindVideoRecipe(await tryRecipe(url,publisherName(url.hostname)),video);if(recipe)return {kind:'recipe',recipe};}catch{}
+   try{const got=await tryRecipe(url,publisherName(url.hostname));const recipe=matchPublisherVideo(got.recipe,video,got.html);if(recipe)return {kind:'recipe',recipe};}catch{}
   }
   const authored=parseRecipeDescription(description,video.sourceUrl,video.title);
   if(authored)return {kind:'recipe',recipe:{...authored,videoEntry:video.sourceUrl,media:[mediaForVideo(video)]}};
@@ -105,13 +121,13 @@ export async function importHostedSource(raw,fetcher=fetch){
   const slug=(title.split(/\s+[-–—|]\s+/)[0].replace(/\s+recipe$/i,'').toLowerCase().replace(/[’']/g,'').match(/[a-z0-9]+/g)??[]).join('-');
   if(slug.length>3&&slug.length<=100){
    const guessed=publisherUrl('https://'+host+'/'+slug+'/');
-   try{const recipe=bindVideoRecipe(await tryRecipe(guessed,host),video);if(recipe)return {kind:'recipe',recipe};}catch{}
+   try{const got=await tryRecipe(guessed,host);const recipe=matchPublisherVideo(got.recipe,video,got.html);if(recipe)return {kind:'recipe',recipe};}catch{}
   }
   const search=new URL('https://'+host+'/');search.searchParams.set('s',terms.slice(0,4).join(' '));
   const query=search.search;
   const result=await get(search,'html',u=>u.protocol==='https:'&&['www.'+host,host].includes(u.hostname)&&u.pathname==='/'&&u.search===query&&!u.username&&!u.password&&!u.port);
   for(const url of searchUrls(result.body,host,terms)){
-   try{const recipe=bindVideoRecipe(await tryRecipe(url,host),video);if(recipe)return {kind:'recipe',recipe};}catch{}
+   try{const got=await tryRecipe(url,host);const recipe=matchPublisherVideo(got.recipe,video,got.html);if(recipe)return {kind:'recipe',recipe};}catch{}
   }
  }catch{}
  return video;

@@ -1,3 +1,5 @@
+import {examples as curatedExamples,video as curatedVideo} from './cloudflare-examples.mjs';
+import {classifyRecipeSource} from './app/import-model.mjs';
 import {importPublicSource} from './recipe-source.mjs';
 import {discoverIngredients} from './ingredient-discovery.mjs';
 import {analyzeVideo} from './video-analysis.mjs';
@@ -21,9 +23,10 @@ const paths = {
   '/':'index.html','/round.css':'round.css','/round.mjs':'round.mjs','/shak.mjs':'shak.mjs','/usage.mjs':'usage.mjs',
   '/narration.mjs':'narration.mjs','/trace.mjs':'trace.mjs','/live.mjs':'live.mjs','/voice.mjs':'voice.mjs','/mic-worklet.js':'mic-worklet.js',
   '/recovery.mjs':'recovery.mjs','/demo-script.mjs':'demo-script.mjs','/demo-cost.mjs':'demo-cost.mjs',
+  '/dish-shakshuka.webp':'dish-shakshuka.webp','/dish-guacamole.webp':'dish-guacamole.webp',
   '/visual.mjs':'visual.mjs','/capsicum.svg':'capsicum.svg','/capsicum-photo.jpg':'capsicum-photo.jpg',
   '/import-ui.mjs':'import-ui.mjs','/turn-language.mjs':'turn-language.mjs','/ingredient-photos.mjs':'ingredient-photos.mjs',
-  ...Object.fromEntries(['black','herb','onion','garlic','paprika','salt'].map(x=>['/photo-'+x+'.jpg','photo-'+x+'.jpg'])),
+  ...Object.fromEntries(['black','herb','onion','garlic','paprika','salt','avocado','roma','white-onion','lime','sea-salt','parsley','olive-oil','egg','bread','parmesan','butter','canned-tomatoes','breakfast-sausage'].map(x=>['/photo-'+x+'.jpg','photo-'+x+'.jpg'])),
   '/ingredient-match.mjs':'ingredient-match.mjs',
   '/timer-audio.mjs':'timer-audio.mjs',
   ...Object.fromEntries(['en','hi','kn'].map(x=>['/audio/timer-'+x+'.wav','audio/timer-'+x+'.wav'])),
@@ -32,7 +35,7 @@ const paths = {
   '/pan.svg':'pan.svg','/prep.svg':'prep.svg','/wells.svg':'wells.svg',
   ...Object.fromEntries(['setup','prep','veg','spice','sauce','eggs','serve','tip','done'].map(x=>['/audio/'+x+'.m4a','audio/'+x+'.m4a']))
 };
-const types={html:'text/html; charset=utf-8',css:'text/css; charset=utf-8',js:'text/javascript; charset=utf-8',mjs:'text/javascript; charset=utf-8',svg:'image/svg+xml',m4a:'audio/mp4',jpg:'image/jpeg',wav:'audio/wav'};
+const types={html:'text/html; charset=utf-8',css:'text/css; charset=utf-8',js:'text/javascript; charset=utf-8',mjs:'text/javascript; charset=utf-8',svg:'image/svg+xml',m4a:'audio/mp4',jpg:'image/jpeg',webp:'image/webp',wav:'audio/wav'};
 let tokenTimes=[],importRunning=false,importAt=0,analysisRunning=false,analysisCount=0;
 const eligibleVideos=new Map();
 const out=(res,status,body)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(body));};
@@ -77,7 +80,9 @@ const server=createServer(async(req,res)=>{
       if(typeof input?.url!=='string')return out(res,400,{error:'Provide one public recipe link.'});
       importRunning=true;importAt=Date.now();
       try{
-       const result=await importPublicSource(input.url);
+       const source=classifyRecipeSource(input.url);
+       const fixture=source?.url===curatedVideo?curatedExamples.get('https://natashaskitchen.com/easy-shakshuka-recipe/'):curatedExamples.get(source?.url);
+       const result=fixture?{kind:'recipe',recipe:fixture}:await importPublicSource(input.url);
        if(result.kind==='video-preview'&&Number.isInteger(result.durationSeconds)&&result.durationSeconds>=30&&result.durationSeconds<=900){
         if(eligibleVideos.size>=30)eligibleVideos.delete(eligibleVideos.keys().next().value);
         eligibleVideos.set(result.videoId,result);

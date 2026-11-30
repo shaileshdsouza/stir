@@ -34,6 +34,16 @@ function readCookie(request){
  const header=request.headers.get('cookie')??'';
  return header.length>4000?null:header.split(';').map(x=>x.trim()).find(x=>x.startsWith(cookieName+'='))?.slice(cookieName.length+1);
 }
+export async function hostedRemaining(request,env){
+ const key=signingKey(env),[browser,mac]=String(readCookie(request)??'').split('.');
+ if(!validId(browser)||!/^[a-f0-9]{64}$/.test(mac??'')||!ctEqual(mac,await signed(key,'stir-voice-visitor:'+browser)))return browserLimit;
+ const result=await env.VOICE_QUOTA.getByName('stir-judge-voice-v1').fetch('https://quota.invalid/remaining',{
+  method:'POST',body:JSON.stringify({browser})
+ });
+ if(!result.ok)return null;
+ const {remaining}=await result.json();
+ return Number.isInteger(remaining)&&remaining>=0&&remaining<=browserLimit?remaining:null;
+}
 export async function hostedToken(request,env,body){
  if(!hostedVoice(env))return problem(403,'Gemini Live is not enabled. Guided Cook is available without it.','hosted-disabled');
  if(!['free','paid'].includes(body?.profile)||(body.model!=null&&body.model!==model)||!validId(body.cook)||body.consent!==true)
@@ -79,6 +89,11 @@ export class StirVoiceQuota {
  async fetch(req){
   if(!hostedVoice(this.env)||req.method!=='POST')return problem(403,'Gemini Live preview is not enabled.','hosted-disabled');
   const {browser,network,profile,autoBackupConsent}=await req.json();
+  if(new URL(req.url).pathname==='/remaining'){
+   if(!validId(browser))return problem(400,'Invalid voice session.','invalid-session');
+   const used=this.storage.kv.get('browser:'+browser)??0;
+   return json(200,{remaining:Math.max(0,browserLimit-used)});
+  }
   const paid=profile==='paid';
   if(!['free','paid'].includes(profile)||(paid&&!paidEnabled(this.env)))return problem(403,'This voice provider is unavailable.','paid-disabled');
   if(!validId(browser)||!/^[\da-f]{64}$/.test(network??''))return problem(400,'Invalid voice session.','invalid-session');
@@ -105,8 +120,8 @@ export class StirVoiceQuota {
    const copy={browser:'You’ve used both Gemini preview sessions in this browser. Guided Cook is still available.',network:'The shared network’s Gemini preview allowance is used up. Guided Cook is still available.',pilot:'The Gemini preview has used its shared allowance. Guided Cook is still available.',busy:'Both Gemini Live slots are in use. Try again in a few minutes, or keep using Guided Cook.',paid:'Paid backup was not offered for this request, has expired, or has reached its demo limit.'};
    return problem(429,copy[decision],'hosted-'+decision);
   }
-  let grant=null,quota=false;
-  try{grant=await provisionToken(paid?paidKey(this.env):signingKey(this.env),now,fetch,{paid,onStatus:(s,q)=>{quota=!paid&&s===429&&q===true;}});}catch{}
+  let grant=null,quota=false,providerStatus=null;
+  try{grant=await provisionToken(paid?paidKey(this.env):signingKey(this.env),now,fetch,{paid,onStatus:(s,q)=>{providerStatus=s;quota=!paid&&s===429&&q===true;}});}catch{}
   const remaining=storage.transactionSync(()=>{
    const active=kv.get('active')??[];
    if(!grant){
@@ -125,6 +140,7 @@ export class StirVoiceQuota {
   }
   if(remaining==='offer')return problem(429,'Google’s Free allowance is unavailable. You can choose a short paid backup session or continue with Guided Cook.','hosted-free-quota');
   if(remaining===null&&quota)return problem(429,'Google’s Free allowance is unavailable. Guided Cook is still available.','hosted-provider-quota');
+  if(remaining===null&&providerStatus===499)return json(502,{error:'Google reported a canceled voice request (499). The cause is not known. Guided Cook is still available.',kind:'hosted-provider-canceled',providerStatus});
   if(remaining===null&&paid)return problem(502,'Paid backup did not connect. It won’t retry automatically. Guided Cook is still available.','hosted-paid-provider');
   if(remaining===null)return problem(502,'Gemini couldn’t issue a session. This didn’t use a browser session. Guided Cook is still available.','hosted-provider');
   return json(200,{...grant,remaining,profile});
