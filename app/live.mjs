@@ -215,7 +215,7 @@ export class LiveVoice {
         if(data.profile==='paid')this.profile='paid';
         this.onSessionQuota?.(data.remaining,this.profile);
         if(!Number.isFinite(data.sessionExpiresAt)){this.close('Gemini did not provide a session deadline. Guided Cook remains available.','session deadline missing');return;}
-        const time=Math.max(0,Math.min(180000,data.sessionExpiresAt-Date.now()));
+        const time=Math.max(0,Math.min(this.profile==='paid'?600000:180000,data.sessionExpiresAt-Date.now()));
         if(!time){this.close('The Gemini preview session expired. Guided Cook remains available.','session deadline reached');return;}
         this.sessionTimeout=setTimeout(()=>this.close('Your Gemini preview session ended. Your recipe and timers are unchanged.','session deadline reached'),time);
       }

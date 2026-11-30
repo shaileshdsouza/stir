@@ -2,7 +2,7 @@ import {makeLiveSetup} from './app/live.mjs';
 const model='gemini-3.8-live',version='v1beta';
 const maxMs=180000, joinMs=30000, slotMs=maxMs+10000;
 const browserLimit=2, networkLimit=6, totalLimit=12, maxAttempts=18, maxActive=2;
-const paidMax=3,paidMs=180000,permitMs=120000;
+const paidMax=3,paidMs=600000,permitMs=120000;
 const cookieName='__Host-stir-voice', encoder=new TextEncoder();
 const json=(status,data)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 const problem=(status,error,kind)=>json(status,{error,kind});

@@ -76,7 +76,9 @@ The default is to ask before using backup. If the operator also sets
 `STIR_HOSTED_PAID_BACKUP_AUTO=1`, the initial voice consent discloses the
 backup and the backend may make exactly one backup attempt on confirmed quota.
 The demo can allocate at most three paid starts (including rejected attempts),
-up to three minutes per credential; these are not limits on cook length.
+up to ten minutes of elapsed time per paid credential; these are not limits on
+cook length. There is no automatic reconnect. Google may reject earlier or
+complete in-flight output after the deadline; spend enforcement is separate.
 The Google project’s own spend cap is separate; it may not stop in-flight usage.
 
 To activate only after confirming the dedicated Google project’s billing and

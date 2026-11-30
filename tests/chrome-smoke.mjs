@@ -76,7 +76,7 @@ try{
        if(url==='/api/status')return Promise.resolve(Response.json({gemini:true,hostedGemini:true,paidBackupAuto:automatic,profiles:{free:true,paid:false},model:'gemini-3.8-live',models:['gemini-3.8-live'],version:'v1beta'}));
        if(url==='/api/token'){
         const body=JSON.parse(opt.body);window.__paidCalls.push([body.profile,body.paidConsent]);
-        if(automatic){window.__autoConsent=body.autoBackupConsent;return Promise.resolve(Response.json({remaining:1,profile:'paid',version:'v1beta',model:'gemini-3.8-live',token:'auth_tokens/fake-credential',sessionExpiresAt:Date.now()+180000}));}
+        if(automatic){window.__autoConsent=body.autoBackupConsent;return Promise.resolve(Response.json({remaining:1,profile:'paid',version:'v1beta',model:'gemini-3.8-live',token:'auth_tokens/fake-credential',sessionExpiresAt:Date.now()+600000}));}
         return Promise.resolve(body.profile==='free'?Response.json({kind:'hosted-free-quota',error:'Google’s Free allowance is unavailable.'},{status:429}):Response.json({kind:'hosted-paid-provider',error:'Simulated paid failure'},{status:502}));
        }
        return originalFetch(url,opt);
@@ -175,7 +175,7 @@ try{
   for(let i=0;i<50;i++){if(await go('return window.__paidCalls.length===2'))break;await sleep(100);}
   assert.deepEqual(await go('return window.__paidCalls'),[['free',false],['paid',true]]);
   assert.equal(await go('return $("import-step-title").textContent'),step);
-  assert.match(await go('return window.__confirms.at(-1)'),/paid backup voice session/);
+  assert.match(await go('return window.__confirms.at(-1)'),/paid backup voice session of up to 10 minutes/);
   assert.equal(errs.length,0,JSON.stringify(errs));
   console.log('Browser mock: Free attempted first, paid offered only after provider quota response, decline did nothing, explicit paid opt-in preserved the recipe step.');
  }else if(process.env.STIR_SMOKE_VIDEO_LINK){

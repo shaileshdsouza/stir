@@ -555,7 +555,7 @@ function startLive(profile='free'){
  if((backup?(!liveConfig.hosted||!hostedPaidOffered):!available.free)||live?.active||(imports.active&&!imports.started))return;
  if(liveConfig.hosted){
   if(hostedRemaining===0||hostedBlocked)return;
-  const consent=backup?'Start a short paid backup voice session? It uses Stir’s limited demo credits, not yours. Audio goes to Google. Guided Cook and the recipe timer stay available when the voice session ends.':'Start one of your two 3-minute Gemini Live preview sessions? Your microphone audio is sent to Google on its Free tier and may be used to improve Google’s products. Don’t share sensitive information. You can use Guided Cook without Gemini.'+(liveConfig.hostedAutoPaid?' If Free voice hits Google’s quota, Stir may use one paid backup session on its own demo credits.':'');
+  const consent=backup?'Start a paid backup voice session of up to 10 minutes? It uses Stir’s limited demo credits, not yours. Audio goes to Google. Guided Cook and the recipe timer stay available when the voice session ends.':'Start one of your two 3-minute Gemini Live preview sessions? Your microphone audio is sent to Google on its Free tier and may be used to improve Google’s products. Don’t share sensitive information. You can use Guided Cook without Gemini.'+(liveConfig.hostedAutoPaid?' If Free voice hits Google’s quota, Stir may use one paid backup session on its own demo credits, for up to 10 minutes.':'');
   if(!window.confirm(consent))return;
   hostedPaidOffered=false;
  }

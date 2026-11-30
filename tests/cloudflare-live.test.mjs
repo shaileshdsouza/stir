@@ -84,7 +84,7 @@ test('paid backup cannot be requested directly and a genuine upstream Free 429 g
  let paidCalls=0,freeCalls=0;
  const w=world(t,async(_url,init)=>{
   const p=init.headers['x-goog-api-key']===paid;
-  if(p){paidCalls++;const b=JSON.parse(init.body);assert.ok(Date.parse(b.expireTime)-Date.now()<=180000);return Response.json({name:'auth_tokens/test-paid'});}
+  if(p){paidCalls++;const b=JSON.parse(init.body);assert.ok(Date.parse(b.expireTime)-Date.now()<=600000);return Response.json({name:'auth_tokens/test-paid'});}
   freeCalls++;return Response.json({error:{status:'RESOURCE_EXHAUSTED',message:'Free quota exceeded'}},{status:429});
  },{STIR_HOSTED_PAID_BACKUP_ENABLED:'1',STIR_HOSTED_GEMINI_PAID_BACKUP_API_KEY:paid});
  const ask=(cookie,consent=true)=>({...options(cookie),body:JSON.stringify({cook:crypto.randomUUID(),profile:'paid',consent:true,paidConsent:consent})});
@@ -148,6 +148,7 @@ test('automatic paid readiness may return a paid credential, without extending s
  const result=await w.request({...options(),body:JSON.stringify({cook:crypto.randomUUID(),profile:'free',consent:true,autoBackupConsent:true})});
  assert.equal(result.status,200);
  const data=await result.json();assert.equal(data.profile,'paid');assert.equal(data.remaining,1);
- assert.ok(data.sessionExpiresAt-Date.now()<=180000);
+ assert.ok(data.sessionExpiresAt-Date.now()<=600000);
+ assert.ok(data.sessionExpiresAt-Date.now()>590000);
  assert.equal(w.map.get('paid-attempts'),1);
 });
