@@ -10,7 +10,7 @@ const post=(path,data,from=origin)=>invoke(path,{method:'POST',headers:{origin:f
 test('hosted preview is clearly labeled, keyless, and blocks unrelated asset paths',async()=>{
  const page=await invoke('/');
  const body=await page.text();
- assert.match(body,/This preview supports the two examples below/);
+ assert.match(body,/Use a YouTube video or a recipe from a supported site/);
  assert.match(body,/aria-describedby="hosted-import-note"/);
  assert.doesNotMatch(body,/Hosted demo|<!-- hosted-import-note -->/);
  assert.match(page.headers.get('content-security-policy'),/frame-ancestors 'none'/);
@@ -19,7 +19,7 @@ test('hosted preview is clearly labeled, keyless, and blocks unrelated asset pat
  for(const path of ['/import-model.mjs','/.env','/cloudflare-examples.mjs'])assert.equal((await invoke(path)).status,404);
 });
 
-test('hosted imports are limited to two reviewed examples and stay same-origin',async()=>{
+test('hosted sample imports are stable and the API stays same-origin',async()=>{
  for(const [url,n,s] of [['https://youtu.be/QOUd3lvuhMM',12,5],['https://natashaskitchen.com/best-guacamole-recipe/',7,3]]){
   const response=await post('/api/import',{url});
   assert.equal(response.status,200);
@@ -27,7 +27,7 @@ test('hosted imports are limited to two reviewed examples and stay same-origin',
   assert.equal(recipe.ingredients.length,n);
   assert.equal(recipe.steps.length,s);
  }
- for(const url of ['https://publisher.example/foo','https://natashaskitchen.com/other-recipe/','https://www.youtube.com/watch?v=gwARagISNxU'])assert.equal((await post('/api/import',{url})).status,422);
+ for(const url of ['https://publisher.example/foo'])assert.equal((await post('/api/import',{url})).status,422);
  assert.equal((await post('/api/import',{url:'https://youtu.be/QOUd3lvuhMM'},'https://different.example')).status,403);
  const photo=await (await post('/api/ingredient-photos',{ingredients:['1/2 tsp salt']})).json();
  assert.equal(photo.photos[0].src,'/photo-salt.jpg');

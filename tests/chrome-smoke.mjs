@@ -198,6 +198,22 @@ try{
   assert.equal(await go('return window.__micCalls'),2);
   assert.equal(errs.length,0,JSON.stringify(errs));
   console.log('Browser mock: Free attempted first, paid offered only after provider quota response, decline did nothing, explicit paid opt-in preserved the recipe step.');
+ }else if(process.env.STIR_SMOKE_HOSTED_IMPORT){
+  const links=JSON.parse(process.env.STIR_SMOKE_HOSTED_IMPORT);
+  for(const [link,title] of links){
+   await viewport(1240);
+   await go('$("import-url").value='+JSON.stringify(link)+';$("import-form").requestSubmit()');
+   for(let i=0;i<130;i++){if(await go('return !$("import-submit").disabled'))break;await sleep(100);}
+   const result=await go('return {title:d.querySelector(".recipe-preview-header h2")?.textContent,error:$("import-status").textContent}');
+   assert.ok(result.title?.toLowerCase().includes(title.toLowerCase()),JSON.stringify(result));
+   assert.equal(await go('return show("start-import-cook")'),true);
+   await go('click("#start-import-cook")');
+   assert.equal(await go('return !!d.querySelector(".import-ingredient-checklist")'),true);
+   await cmd('Page.reload',{ignoreCache:true});
+   for(let i=0;i<70;i++){if(await go('return $("checks")?.children.length===14'))break;await sleep(100);}
+  }
+  assert.equal(errs.length,0,JSON.stringify(errs));
+  console.log('Pasted non-curated written recipe and video URLs through the real app form; verified both open guided prep.');
  }else if(process.env.STIR_SMOKE_VIDEO_LINK){
   const screenshot=async suffix=>{
    const base=process.env.STIR_SCREENSHOT_BASE;if(!base)return;

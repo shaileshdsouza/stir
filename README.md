@@ -12,7 +12,7 @@ docker compose up --build
 
 Open **http://localhost:3000/**. To stop, use Ctrl+C, or run `docker compose down` in another terminal.
 
-The judge build starts with the link field. Use **Try this video** or **Try this recipe** under the two examples, or paste a link yourself. **Test tools → Open prepared Shakshuka test** is a built-in fallback if a hosting network blocks public recipe sites. In an imported guide, choose **Start guided cook**, review ingredients, then **Start cooking**. Voice is always optional.
+The judge build starts with the link field. Choose an example card, or paste a link yourself. **Test tools → Open prepared Shakshuka test** is a built-in fallback if a hosting network blocks public recipe sites. In an imported guide, choose **Start guided cook**, review ingredients, then **Start cooking**. Voice is always optional.
 
 ### Known-good sources
 
@@ -37,8 +37,7 @@ Keep a public preview keyless: set `STIR_PUBLIC_ORIGIN` to the deployed HTTPS or
 ### Optional keyless Worker demo
 
 The separate Worker entry point in `wrangler.jsonc` is an intentionally limited,
-keyless demo. It offers two credited, curated examples (Shakshuka and
-guacamole), with no Gemini requests and no arbitrary-link network fetches.
+keyless demo. It offers two credited fallback examples (Shakshuka and guacamole), plus bounded public imports from Natasha’s Kitchen, RecipeTin Eats, Sally’s Baking, Love & Lemons, and Budget Bytes. Paste a single YouTube video link: Stir looks for a creator-provided recipe or steps and shows a video-only preview if it cannot verify those. The Worker does not fetch arbitrary recipe hosts or invent steps. Imports work without Gemini or other paid calls.
 The repository's Docker/Node entry point above remains the complete judge build.
 
 For managed builds, connect only this repository in Cloudflare Workers Builds.

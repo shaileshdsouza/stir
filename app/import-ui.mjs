@@ -305,7 +305,7 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
      for(const c of data.chapters){const entry=add(chapters,'div');add(entry,'p',c.title);preview(entry,data.videoId,c.title,c.startSeconds,c.endSeconds);}
     }
     offerAnalysis(data,current);
-    status.textContent='Video preview only. Stir couldn’t verify a written recipe link or a complete ingredient list and numbered steps in the video description.';
+    status.textContent='Video preview only. Stir couldn’t verify ingredients and steps for this video. If the creator has a written recipe, paste its link instead.';
    }
    root.hidden=false;
   }catch(e){if(serial===current)status.textContent=e.message;}

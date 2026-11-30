@@ -323,3 +323,5 @@ body[data-cook=source][data-imported=false] .hero .eyebrow{margin-block:0 .45rem
 #voice-consent .eyebrow{margin-top:0}
 #voice-consent-description p{margin:.7em 0}
 #voice-consent .actions{justify-content:flex-end;margin-top:1.25rem;gap:.65rem}
+.hosted-site-list{color:#654e3c;font-size:.76rem;margin-top:.4rem}
+.hosted-site-list summary{cursor:pointer;width:max-content}
