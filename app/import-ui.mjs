@@ -10,6 +10,13 @@ export function youtubeId(value){
  const id=u.hostname==='youtu.be'?u.pathname.slice(1):['www.youtube.com','youtube.com','m.youtube.com','www.youtube-nocookie.com'].includes(u.hostname)?(u.pathname.startsWith('/embed/')?u.pathname.split('/')[2]:u.searchParams.get('v')):null;
  return /^[\w-]{11}$/.test(id??'')?id:null;
 }
+function importedStepClip(step,media){
+ const checked=step?.sourceInspection?.clip;
+ if(checked?.videoId===youtubeId(media?.url)&&checked?.evidence==='publisher-chapter'){
+  return {kind:'publisher',...checked};
+ }
+ return selectStepClip(step,media);
+}
 export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onStep,onEnded,getPreviewPhoto}={}){
  const root=$('import-output'),status=$('import-status'),form=$('import-form'),talk=$('import-talk');
  const voiceActions=talk?.querySelector('.actions'),voicePrimary=$('import-voice-toggle'),voiceState=$('import-voice-state');
@@ -149,7 +156,7 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
   }
  }
  function showRecipe(r){
-  const stepNow=r.steps[session.index],videoNow=r.media.find(m=>youtubeId(m.url)),clipNow=selectStepClip(stepNow,videoNow);
+  const stepNow=r.steps[session.index],videoNow=r.media.find(m=>youtubeId(m.url)),clipNow=importedStepClip(stepNow,videoNow);
   const previous=root.querySelector(':scope > .active-import-step:not(.import-finish)');
   const keep=Boolean(previous&&session.started&&!session.done&&session.followVideo&&clipNow?.kind==='publisher'&&activeVideo?.ready&&activeVideo.id===youtubeId(videoNow?.url));
   if(!keep){stopStep?.();activeVideo=null;}
@@ -291,7 +298,7 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
   add(sourceVisual,'h4',media?'Watch the technique':'Source reference');
   sourceAdvice=add(sourceVisual,'p');sourceAdvice.hidden=true;sourceAdvice.dataset.sourceAdvice='true';sourceAdvice.setAttribute('role','status');
   if(media){
-   const id=youtubeId(media.url),clip=selectStepClip(step,media);
+   const id=youtubeId(media.url),clip=importedStepClip(step,media);
    let player;
    if(clip){
     player=preview(sourceVisual,id,clip.title,clip.startSeconds,clip.endSeconds,clip.kind==='publisher'?'Play step chapter':'Play suggested step clip',true);
