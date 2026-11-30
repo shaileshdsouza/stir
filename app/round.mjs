@@ -670,6 +670,53 @@ for(const img of document.querySelectorAll('.recipe-example img')){
  img.addEventListener('error',()=>{img.hidden=true;},{once:true});
  const photo=examplePhotoURL(img.dataset.examplePhoto);if(photo)img.src=photo;
 }
+// Homepage slideshow is visual only: manually opening a recipe follows the existing import path.
+function mountEditorialCarousel(){
+ const carousel=$('stir-carousel');
+ // Slide assets, titles, verified import URLs and photo credits are declared in index.html.
+ const slides=[...carousel.querySelectorAll('[data-hero-slide]')];
+ const pad=n=>String(n).padStart(2,'0');
+ const credit=$('stir-slide-credit');
+ const motion=matchMedia('(prefers-reduced-motion: reduce)');
+ const rotation=$('stir-rotation'), jump=$('stir-try'), announce=$('stir-slide-announcement');
+ let index=0, playing=!motion.matches, hovering=false, focusInside=false, timer;
+ const isEntry=()=>document.body.dataset.cook==='source'&&document.body.dataset.imported==='false';
+ let entry=isEntry();
+ const schedule=()=>{
+  clearTimeout(timer);
+  if(playing&&!hovering&&!focusInside&&!document.hidden&&isEntry())
+   timer=setTimeout(()=>{go(1,false);},10500);
+ };
+ function reflect(){
+  rotation.textContent=playing?'Pause':'Play';
+  rotation.setAttribute('aria-label',playing?'Pause slideshow':'Play slideshow');
+ }
+ function go(delta,manual){
+  index=(index+delta+slides.length)%slides.length;
+  const item=slides[index].dataset;
+  slides.forEach((photo,i)=>photo.classList.toggle('is-current',i===index));
+  set('stir-slide-name',item.title);set('stir-slide-meta',pad(index+1)+' / '+pad(slides.length)+' · Featured recipe');
+  credit.href=item.creditUrl;credit.textContent=item.credit;
+  jump.dataset.url=item.url;jump.firstChild.nodeValue='Try '+item.title+' ';
+  if(manual){playing=false;reflect();announce.textContent=item.title+', slide '+(index+1)+' of '+slides.length;}
+  schedule();
+ }
+ $('stir-prev').onclick=()=>go(-1,true);$('stir-next').onclick=()=>go(1,true);
+ rotation.onclick=()=>{playing=!playing;reflect();schedule();};
+ carousel.addEventListener('keydown',event=>{
+  if(!event.target.closest('.stir-slide-transport')||!['ArrowLeft','ArrowRight'].includes(event.key))return;
+  event.preventDefault();go(event.key==='ArrowLeft'?-1:1,true);
+ });
+ carousel.addEventListener('mouseenter',()=>{hovering=true;schedule();});
+ carousel.addEventListener('mouseleave',()=>{hovering=false;schedule();});
+ carousel.addEventListener('focusin',()=>{focusInside=true;schedule();});
+ carousel.addEventListener('focusout',event=>{if(!carousel.contains(event.relatedTarget)){focusInside=false;schedule();}});
+ document.addEventListener('visibilitychange',schedule);
+ motion.addEventListener('change',()=>{if(motion.matches){playing=false;reflect();}schedule();});
+ new MutationObserver(()=>{if(entry!==isEntry()){entry=isEntry();schedule();}}).observe(document.body,{attributes:true,attributeFilter:['data-cook','data-imported']});
+ reflect();schedule();
+}
+mountEditorialCarousel();
 for(const b of document.querySelectorAll('.example-import'))b.onclick=()=>{
  $('import-url').value=b.dataset.url;$('import-form').requestSubmit();
 };

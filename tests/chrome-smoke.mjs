@@ -54,6 +54,18 @@ try{
        return fetchOrig(url,opt);
       }
     }
+    if(${Boolean(process.env.STIR_SMOKE_EDITORIAL)}){
+     const original=window.fetch.bind(window);window.__editorialImports=[];
+     window.fetch=(url,opts)=>{
+      if(url==='/api/import'){
+       const sourceUrl=JSON.parse(opts.body).url;
+       window.__editorialImports.push(sourceUrl);
+       return Promise.resolve(Response.json({kind:'recipe',recipe:{title:'Guacamole fixture',sourceUrl,ingredients:[{text:'1 avocado'}],steps:[{title:'Mix',text:'Fold together.'}],media:[]}}));
+      }
+      if(url==='/api/ingredient-photos')return Promise.resolve(Response.json({photos:[null]}));
+      return original(url,opts);
+     };
+    }
     if(${Boolean(process.env.STIR_SMOKE_IMPORT)}){
       window.__playerState={pause:0,resume:0,destroy:0,position:27};
       window.YT={Player:class{constructor(_f,o){queueMicrotask(()=>o.events.onReady({target:this}));}pauseVideo(){window.__playerState.pause++;}playVideo(){window.__playerState.resume++;}destroy(){window.__playerState.destroy++;}}};
@@ -111,7 +123,35 @@ try{
  let ready=false;
  for(let i=0;i<60&&!ready;i++){ready=await go('return $("checks")?.children.length===14');if(!ready)await sleep(100);}
  assert.ok(ready,JSON.stringify(errs));
- if(process.env.STIR_SMOKE_SAMPLE){
+ if(process.env.STIR_SMOKE_EDITORIAL){
+  assert.equal(await go('return $("stir-slide-name").textContent'),'Shakshuka');
+  assert.equal(await go('return $("stir-try").dataset.url'),'https://www.youtube.com/watch?v=QOUd3lvuhMM');
+  for(const [suffix,w,h] of [['desktop',1240,900],['mobile',390,844],['compact',320,720]]){
+   await viewport(w,h);await checkFit(w);
+   await go('d.activeElement?.blur();return true');
+   const frame=await go('return {bottom:$("import-submit").getBoundingClientRect().bottom,images:[...d.querySelectorAll("[data-hero-slide]")].every(i=>i.complete&&i.naturalWidth>0)}');
+   assert.ok(frame.bottom<h&&frame.images,JSON.stringify(frame));
+   if(process.env.STIR_SCREENSHOT_BASE){
+    const shot=await cmd('Page.captureScreenshot',{format:'png',fromSurface:true});
+    await writeFile(process.env.STIR_SCREENSHOT_BASE+'-'+suffix+'.png',Buffer.from(shot.data,'base64'));
+   }
+  }
+  await go('click("#stir-rotation");return true');
+  assert.equal(await go('return $("stir-rotation").textContent'),'Play');
+  await go('const b=$("stir-next");b.focus();b.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true}));return true');
+  assert.equal(await go('return $("stir-slide-name").textContent'),'Guacamole');
+  assert.match(await go('return $("stir-slide-announcement").textContent'),/Guacamole, slide 2 of 2/);
+  assert.equal(await go('return $("stir-slide-credit").textContent'),'Jazz Guy · CC BY 4.0');
+  await cmd('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  assert.equal(await go('return getComputedStyle(d.querySelector(".stir-slide")).transitionDuration'),'0s');
+  assert.equal(await go('return window.__rec == null && !d.querySelector("#voice-consent[open]")'),true);
+  await go('click("#stir-try");return true');
+  for(let i=0;i<60&&!(await go('return show("import-output")'));i++)await sleep(40);
+  assert.equal(await go('return show("import-output")&&!show("hero")'),true);
+  assert.deepEqual(await js('window.__editorialImports'),['https://natashaskitchen.com/best-guacamole-recipe/']);
+  assert.equal(errs.length,0,JSON.stringify(errs));
+  console.log('Editorial carousel verified at 1240/390/320px, recipe form above fold, keyboard, pause, reduced motion, source attribution, correct Try import and no mic activation.');
+ }else if(process.env.STIR_SMOKE_SAMPLE){
   await viewport(1240,880);await checkFit(1240);
   assert.equal(await go('return show("import-pane")&&!show("stir-sidebar")&&!show("hero-art")&&!$("test-tools").open'),true);
   const record=process.env.STIR_SCREENSHOT_BASE;
