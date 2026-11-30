@@ -1,0 +1,10 @@
+services:
+  stir:
+    build: .
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      GEMINI_FREE_API_KEY: ${GEMINI_FREE_API_KEY:-}
+      GEMINI_LIVE_MODEL: ${GEMINI_LIVE_MODEL:-gemini-3.8-live}
+      GEMINI_LIVE_API_VERSION: ${GEMINI_LIVE_API_VERSION:-v1beta}
+      STIR_PUBLIC_ORIGIN: ${STIR_PUBLIC_ORIGIN:-}

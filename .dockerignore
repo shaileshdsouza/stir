@@ -1,0 +1,10 @@
+.git
+.env
+.env.*
+node_modules
+tests
+.DS_Store
+*.pem
+*.key
+stir-turn-history*.json
+stir-cook-usage*.json

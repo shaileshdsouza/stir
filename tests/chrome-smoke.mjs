@@ -1,0 +1,271 @@
+import {spawn} from 'node:child_process';
+import {mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import assert from 'node:assert/strict';
+const tmp=await mkdtemp(join(tmpdir(),'stir-smoke-'));
+const origin=process.env.STIR_TEST_ORIGIN??'http://127.0.0.1:3002/';
+const app=spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',['--headless','--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1','--disable-sync','--no-first-run','--remote-debugging-port=0','--user-data-dir='+tmp,origin],{stdio:'ignore'});
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));let ws,port;
+try{
+ for(let i=0;i<80&&!port;i++){try{port=Number((await readFile(join(tmp,'DevToolsActivePort'),'utf8')).split('\n')[0]);}catch{await sleep(125);}}
+ assert.ok(port,'isolated Chrome started');
+ let target;
+ for(let i=0;i<60&&!target;i++){target=(await(await fetch('http://127.0.0.1:'+port+'/json/list')).json()).find(x=>x.url.startsWith(origin));if(!target)await sleep(450);}
+ ws=new WebSocket(target.webSocketDebuggerUrl);await new Promise((res,rej)=>{ws.onopen=res;ws.onerror=rej;});
+ let id=0;const pending=new Map();const errs=[];
+ ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id&&pending.has(m.id)){const [res,rej]=pending.get(m.id);pending.delete(m.id);m.error?rej(m.error):res(m.result);}if(m.method==='Runtime.exceptionThrown')errs.push(m.params.exceptionDetails);};
+ const cmd=(method,params={})=>new Promise((res,rej)=>{const n=++id;pending.set(n,[res,rej]);ws.send(JSON.stringify({id:n,method,params}));});
+ await cmd('Runtime.enable');
+ await cmd('Page.enable');
+ await cmd('Page.addScriptToEvaluateOnNewDocument',{source:`
+    window.__speech=[];
+    if(${Boolean(process.env.STIR_SMOKE_ANALYSIS)}){
+      const fetchOrig=window.fetch.bind(window);window.__analysis=0;
+      window.fetch=(url,opt)=>{
+       if(url==='/api/import')return Promise.resolve(Response.json({kind:'video-preview',title:'Keema',durationSeconds:469,videoId:'gwARagISNxU',sourceUrl:'https://www.youtube.com/watch?v=gwARagISNxU',chapters:[]}));
+       if(url==='/api/video-analysis'){window.__analysis++;return Promise.resolve(Response.json({kind:'recipe',recipe:{title:'Reviewed draft',sourceUrl:'https://www.youtube.com/watch?v=gwARagISNxU',sourceKind:'gemini-video-draft',ingredients:[{text:'1 onion'},{text:'2 tomatoes'}],steps:[{title:'Prep',text:'Dice the onion and tomatoes.'},{title:'Cook',text:'Follow the heat checks in the video.'}],media:[]}}));}
+       if(url==='/api/ingredient-photos')return Promise.resolve(Response.json({photos:[null,null]}));
+       return fetchOrig(url,opt);
+      }
+    }
+    if(${Boolean(process.env.STIR_SMOKE_IMPORT)}){
+      window.__playerState={pause:0,resume:0,destroy:0,position:27};
+      window.YT={Player:class{constructor(_f,o){queueMicrotask(()=>o.events.onReady({target:this}));}pauseVideo(){window.__playerState.pause++;}playVideo(){window.__playerState.resume++;}destroy(){window.__playerState.destroy++;}}};
+      const ofetch=window.fetch.bind(window);
+      window.fetch=(url,opt)=>{
+       if(url==='/api/import'){
+        const v=JSON.parse(opt.body).url;
+        if(v.includes('unreadable'))return Promise.resolve(Response.json({error:'No readable structured recipe.'},{status:422}));
+        if(v.includes('youtu'))return Promise.resolve(Response.json({kind:'video-preview',title:'Public video',videoId:'QOUd3lvuhMM',sourceUrl:v,chapters:[{title:'Add eggs',startSeconds:260,endSeconds:293}]}));
+        return Promise.resolve(Response.json({kind:'recipe',recipe:{title:'New Website Recipe',sourceUrl:v,ingredients:[{text:'1 onion'}],steps:[{title:'Sauté onion',text:'Follow the publisher steps.',seconds:30},{title:'Serve with bread',text:'Serve with bread.'}],media:[{url:'https://www.youtube.com/watch?v=QOUd3lvuhMM',chapters:[{title:'Sauté onion',startSeconds:20,endSeconds:40},{title:'Serve with bread',startSeconds:50,endSeconds:70}]}]}}));
+       }
+       if(url==='/api/ingredient-photos')return Promise.resolve(Response.json({photos:[{title:'Yellow onion',credit:'Photo credit',source:'https://commons.wikimedia.org/wiki/File:YellowOnions.jpg',src:'/photo-onion.jpg',alt:'Yellow onion'}]}));
+       return ofetch(url,opt);
+      }
+    }
+    if(${Boolean(process.env.STIR_SMOKE_RECOVERY)}){
+      const originalFetch=window.fetch.bind(window);window.__authCalls=[];
+      window.fetch=(url,opt)=>{if(url==='/api/token'){const body=JSON.parse(opt.body);window.__authCalls.push(body.profile);const providerStatus=window.__authCalls.length===1?429:503;return Promise.resolve(Response.json({providerStatus},{status:502}));}return originalFetch(url,opt);};
+      Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:async()=>({getTracks:()=>[{stop(){}}]})}});
+      window.AudioContext=class {constructor(){this.audioWorklet={addModule:async()=>{}};} resume(){return Promise.resolve();} close(){return Promise.resolve();}};
+    }
+    class MockRecognition {
+      start(){window.__rec=this;queueMicrotask(()=>this.onstart?.());}
+      abort(){}
+    }
+    window.SpeechRecognition=MockRecognition;
+    window.__voice=(text,final=true)=>window.__rec?.onresult?.({resultIndex:0,results:[Object.assign([{transcript:text}],{isFinal:final})]});
+    speechSynthesis.speak=u=>{window.__speech.push(u.text);queueMicrotask(()=>u.onend?.());};
+    speechSynthesis.cancel=()=>{};
+ `});
+ await cmd('Page.reload',{ignoreCache:true});
+ async function js(expression){const r=await cmd('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;}
+ const viewport=(width,height=900)=>cmd('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+ async function checkFit(width){
+  const a=await js('({width:innerWidth,client:document.documentElement.clientWidth,max:document.documentElement.scrollWidth,body:document.body.scrollWidth})');
+  assert.equal(a.width,width);assert.ok(a.max<=a.client&&a.body<=a.client,JSON.stringify(a));
+ }
+ const go=(exp)=>js('(()=>{const d=document,$=id=>d.getElementById(id), click=x=>d.querySelector(x).click(), type=s=>{$("typed").value=s;$("command").requestSubmit()}, show=id=>!$(id).hidden;'+exp+'})()');
+ let ready=false;
+ for(let i=0;i<60&&!ready;i++){ready=await go('return $("checks")?.children.length===14');if(!ready)await sleep(100);}
+ assert.ok(ready,JSON.stringify(errs));
+ if(process.env.STIR_SMOKE_SAMPLE){
+  await viewport(1240,880);await checkFit(1240);
+  assert.equal(await go('return show("import-pane")&&!show("stir-sidebar")&&!show("hero-art")&&!$("test-tools").open'),true);
+  const record=process.env.STIR_SCREENSHOT_BASE;
+  async function screenshot(suffix){if(record){const p=await cmd('Page.captureScreenshot',{format:'png',fromSurface:true});await writeFile(record+'-'+suffix+'.png',Buffer.from(p.data,'base64'));}}
+  for(let i=0;i<30&&!(await go('return [...d.querySelectorAll(".recipe-example img")].every(x=>x.complete&&x.naturalWidth>0)'));i++)await sleep(50);
+  assert.equal(await go('return [...d.querySelectorAll(".recipe-example img")].every(x=>x.complete&&x.naturalWidth>0)'),true);
+  assert.equal(await go('return !$("try-sample").getBoundingClientRect().height'),true);
+  const checkRails=async()=>{
+   const rails=await go('const a=d.querySelector(".mast .brand").getBoundingClientRect(),b=$("import-pane").getBoundingClientRect(),c=$("open-test-tools").getBoundingClientRect();return [a.left,b.left,b.right,c.right]');
+   assert.ok(Math.abs(rails[0]-rails[1])<2&&Math.abs(rails[2]-rails[3])<2,JSON.stringify(rails));
+  };
+  await checkRails();await screenshot('desktop');
+  assert.equal(await go('click("#open-test-tools");return $("test-tools").open&&$("usage").open'),true);
+  assert.equal(await go('click("#close-test-tools");return $("test-tools").open'),false);
+  assert.equal(await go('return [...d.querySelectorAll(".example-import")].length'),2);
+  await viewport(390,844);await checkFit(390);await checkRails();await screenshot('mobile');
+  await go('click("#open-test-tools");return $("test-tools").open');
+  const coords=await go('const b=$("try-sample"),r=b.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,visible:r.width>0&&r.height>0}');
+  assert.equal(coords.visible,true);
+  await cmd('Input.dispatchMouseEvent',{type:'mousePressed',x:coords.x,y:coords.y,button:'left',clickCount:1});
+  await cmd('Input.dispatchMouseEvent',{type:'mouseReleased',x:coords.x,y:coords.y,button:'left',clickCount:1});
+  assert.equal(await go('return show("check-pane")&&$("hero-title").textContent==="Shakshuka."'),true);
+  assert.equal(await go('return $("inline-phase").textContent'),'Mic off');
+  assert.equal(errs.length,0,JSON.stringify(errs));
+  console.log('Visible sample button opens Shakshuka setup without starting microphone.');
+ }else if(process.env.STIR_SMOKE_ANALYSIS){
+  const waitFor=async(str)=>{for(let i=0;i<60;i++){const v=await go('return $("import-output").textContent');if(v.includes(str))return;await sleep(50);}throw Error('Did not see '+str);};
+  const press=text=>go('Array.from($("import-output").querySelectorAll("button")).find(b=>b.textContent==='+JSON.stringify(text)+').click();return true');
+  await go('$("import-url").value="https://www.youtube.com/watch?v=gwARagISNxU";$("import-form").requestSubmit();return true');
+  await waitFor('Analyze video with Gemini');
+  assert.equal(await js('window.__analysis'),0);
+  await press('Analyze video with Gemini');await waitFor('Review video-analysis draft');
+  assert.equal(await js('window.__analysis'),1);
+  assert.doesNotMatch(await go('return $("import-output").textContent'),/Start guided cook/);
+  await press('I checked the draft · open guided cook');await waitFor('Start guided cook');
+  assert.equal(errs.length,0,JSON.stringify(errs));
+  console.log('Chrome checked no automatic Gemini request, explicit click, review gate and guided cook with mocked response.');
+ }else if(process.env.STIR_SMOKE_VIDEO_LINK){
+  const clickAt=async(sel)=>{
+   const xy=await go('const el=d.querySelector('+JSON.stringify(sel)+');el.scrollIntoView({block:"center"});const r=el.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]');
+   await cmd('Input.dispatchMouseEvent',{type:'mousePressed',x:xy[0],y:xy[1],button:'left',clickCount:1});
+   await cmd('Input.dispatchMouseEvent',{type:'mouseReleased',x:xy[0],y:xy[1],button:'left',clickCount:1});
+  };
+  for(const width of [1240,390]){
+   await viewport(width);
+   if(width!==1240){
+    await sleep(1600);
+    await cmd('Page.reload',{ignoreCache:true});
+    for(let i=0;i<60;i++){if(await go('return $("checks")?.children.length===14'))break;await sleep(70);}
+   }
+   await clickAt('.example-import[data-url*="youtube.com"]');
+   let title='';
+   for(let i=0;i<100;i++){title=await go('return $("import-recipe-title")?.textContent??$("import-status").textContent');if(/Shakshuka Recipe|could not read/.test(title))break;await sleep(180);}
+   assert.match(title,/Easy Breakfast Shakshuka Recipe/);
+   await checkFit(width);
+   assert.equal(await go('return !$("start-import-cook").hidden&&show("hero")===false&&show("import-form")===false&&show("cook-strip")===false&&show("stir-sidebar")===false&&!$("import-step-title")'),true);
+   assert.match(await go('return $("import-output").textContent'),/12 ingredients · 5 steps/);
+   assert.match(await go('return $("import-output").textContent'),/Publisher chapters/);
+   assert.equal(await go('return d.activeElement.id'),'import-recipe-title');
+   await clickAt('#start-import-cook');
+   assert.equal(await go('return $("import-recipe-title").textContent==="Check your ingredients"&&d.querySelectorAll(".import-ingredient-checklist input").length===12&&!!$("begin-import-cook")&&!$("import-step-title")&&!show("import-talk")'),true);
+   assert.match(await go('return d.querySelector(".import-ingredient-checklist").textContent'),/sausage/i);
+   await clickAt('#begin-import-cook');
+   assert.equal(await go('return !show("stir-sidebar")&&!show("cook-strip")&&show("import-talk")&&$("import-voice-state").textContent==="Mic off"&&!$("start-import-cook")'),true);
+   assert.match(await go('return $("import-output").textContent'),/STEP 1 OF 5.*Brown the Sausage/s);
+   assert.equal(await go('return d.activeElement.id'),'import-step-title');
+   await clickAt('#import-voice-toggle');
+   assert.match(await go('return $("import-voice-toggle").textContent'),/Turn mic off/);
+   await clickAt('#import-voice-toggle');
+   assert.equal(await go('return $("import-voice-state").textContent'),'Mic off');
+   await clickAt('#import-type-toggle');
+   assert.equal(await go('return show("command")&&d.activeElement.id==="typed"'),true);
+   await checkFit(width);
+  }
+  assert.equal(errs.length,0,JSON.stringify(errs));
+  console.log('Desktop and mobile pointer: tested YouTube card opens a quiet preview, one Start action, then correct first cooking step with mic off. Real publisher data; no mic, playback or Gemini request.');
+ }else if(process.env.STIR_SMOKE_IMPORT){
+  const imported=async (url)=>go('$("import-url").value='+JSON.stringify(url)+';$("import-form").requestSubmit();return true');
+  const waitText=async(re)=>{for(let i=0;i<30;i++){const s=await go('return $("import-status").textContent');if(re.test(s))return s;await sleep(30);}throw Error('Import status did not match '+re);};
+  await imported('https://unreadable.example.com/');await waitText(/No readable/);
+  await imported('https://www.youtube.com/watch?v=QOUd3lvuhMM');await waitText(/Video preview only/);
+  assert.match(await go('return $("import-output").textContent'),/Add eggs/);
+  await imported('https://publisher.example.com/example');await waitText(/ready to cook/);
+  assert.equal(await go('return !show("cook-strip")&&!$("import-step-title")'),true);
+  await go('click("#start-import-cook");click("#begin-import-cook");return true');
+  for(let i=0;i<30&&!(await go('return !!$("import-output").querySelector("figure img")'));i++)await sleep(40);
+  assert.equal(await go('return $("import-output").querySelector("figure img").getAttribute("src")'),'/photo-onion.jpg');
+  await go('Array.from($("import-output").querySelectorAll("button")).find(b=>b.textContent==="Start timer").click();return true');
+  assert.match(await go('return $("import-timer").textContent'),/00:[0-9]{2}/);
+  const play=()=>go('Array.from($("import-output").querySelectorAll("button")).find(b=>b.textContent==="Play step chapter").click();return $("import-output").querySelector(":scope > section iframe").src');
+  let clip=new URL(await play());
+  assert.equal(clip.searchParams.get('start'),'20');assert.equal(clip.searchParams.get('end'),'40');
+  await go('type("Can I make it spicier?");return true');await sleep(150);
+  assert.deepEqual(await js('window.__playerState'),{pause:1,resume:0,destroy:0,position:27});
+  assert.match(await go('return $("import-output").textContent'),/not from the video/);
+  assert.match(await go('return $("import-timer").textContent'),/00:[0-9]{2}/);
+  assert.equal(await go('Array.from($("import-output").querySelectorAll("button")).find(b=>b.textContent==="Next").click();return $("import-output").querySelector(":scope > section h3").textContent'),'Serve with bread');
+  clip=new URL(await play());
+  assert.equal(clip.searchParams.get('start'),'50');assert.equal(clip.searchParams.get('end'),'70');
+  assert.match(await go('return $("import-timer").textContent'),/00:[0-9]{2}/);
+  await viewport(320);await checkFit(320);assert.equal(errs.length,0,JSON.stringify(errs));
+  console.log('Chrome verified rejection, video chapters, third-party recipe import, automatic attributed ingredient photo, and stable timer through step navigation (mock endpoints).');
+ }else{
+ await viewport(1240);
+ await checkFit(1240);
+ assert.equal(await go('return show("import-pane")&&!show("stir-sidebar")&&$("hero-title").textContent==="Cook something."'),true);
+ await viewport(320);await checkFit(320);await viewport(1240);
+ assert.equal(await go('return $("voice-lang").value'),'auto');
+ assert.equal(await go('click("[value=voice]");return show("check-pane")'),true);
+ await sleep(450);
+ assert.match(await js('window.__speech[0]'),/what kind of stovetop are you using/i);
+ await go('window.__voice("induc",false);return true');
+ assert.equal(await go('return $("inline-phase").textContent'),'Hearing you');
+ assert.match(await go('return $("heard-preview").textContent'),/induc/);
+ assert.equal(await go('return $("appliance").value'),'');
+ await go('window.__voice("induction");return $("appliance").value');
+ assert.match(await go('return $("setup-prompt").textContent'),/beginner guidance/);
+ await go('type("beginner");type("yes");return $("check-onion").checked');
+ assert.equal(await go('return $("check-capsicum")?.checked??$("check-pepper").checked'),true);
+ assert.equal(await go('return $("check-pan").checked'),false);
+ await go('type("yes");type("yes");$("demo").click();$("mic").click();type("start prep");return true');
+ assert.equal(await go('return $("step-title").textContent'),'Prep before heat');
+ assert.equal(await go('type("prep is done");return $("step-title").textContent'),'Soften the vegetables');
+ assert.match(await go('return $("timer-how").textContent'),/Say “yes”/);
+ assert.match(await go('return $("reply").textContent'),/gentle sizzle softens the onion/);
+ assert.match(await go('return $("strip-timer").textContent'),/No active timers/);
+ await go('click("#mic");return true');
+ await sleep(330);
+ await go('window.__voice("yes");return true');
+ assert.match(await go('return $("heard").textContent'),/You: yes/);
+ assert.match(await go('return $("reply").textContent'),/simulated countdown 12 seconds/);
+ await go('click("#mic");return true');
+ assert.match(await go('return $("strip-timer").textContent'),/Vegetables · 00:[0-9]{2}/);
+ assert.equal(await go('return $("conversation").parentElement.id'),'cook-talk-slot');
+ if(process.env.STIR_SMOKE_RECOVERY){
+  assert.equal(await go('return show("live")'),true);
+  const step=await go('return $("step-title").textContent');
+  const stamp=await go('return d.querySelector("#timer-list li")?.textContent');
+  await go('click("#live");return true');
+  for(let i=0;i<30&&!(await go('return show("voice-recovery")'));i++)await sleep(50);
+  assert.match(await go('return $("recovery-message").textContent'),/quota.*timer is still running/i);
+  assert.equal(await go('return $("step-title").textContent'),step);
+  assert.match(stamp,/vegetables/i);
+  assert.match(await go('return $("strip-timer").textContent'),/Vegetables/);
+  assert.deepEqual(await js('window.__authCalls'),['free']);
+  await go('click("#retry-voice");return true');
+  for(let i=0;i<30&&!(await go('return /service failure/.test($("recovery-message").textContent)'));i++)await sleep(50);
+  assert.match(await go('return $("recovery-message").textContent'),/service failure.*timer is still running/i);
+  assert.deepEqual(await js('window.__authCalls'),['free','free']);
+  assert.equal(await go('click("#recover-guide");return [show("voice-recovery"),d.activeElement.id].join("|")'),'false|step-title');
+  assert.equal(await go('return $("step-title").textContent'),step);
+  assert.match(await go('return $("strip-timer").textContent'),/Vegetables/);
+ }
+
+ assert.equal(await go('return d.querySelector(".step-extras").open'),false);
+ await viewport(390,844);await checkFit(390);
+ await viewport(320,740);await checkFit(320);
+ assert.equal(await go('click("#ask-step");return d.activeElement.id'),'typed');
+ await go('$("trace-on").click();type("Can I use sunflower oil?");return true');
+ assert.match(await go('return $("reply").textContent'),/sunflower oil/);
+ assert.match(await go('return $("reply-source").textContent'),/not part of the original/);
+ assert.match(await go('return $("resume-context").textContent'),/Soften the vegetables.*Vegetables timer is still running/);
+ assert.match(await go('return $("strip-timer").textContent'),/Vegetables/);
+ assert.equal(await go('click("#resume-step");return d.activeElement.id'),'step-title');
+ await go('type("What does capsicum look like?");return true');
+ assert.match(await go('return $("overlay-title").textContent'),/capsicum/);
+ assert.equal(await go('return show("step-pane")&&$("guide-image").getAttribute("src")'),'/capsicum-photo.jpg');
+ for(let i=0;i<30&&!(await go('return $("guide-image").complete&&$("guide-image").naturalWidth>0'));i++)await sleep(50);
+ assert.equal(await go('return $("guide-image").complete&&$("guide-image").naturalWidth>0'),true);
+ assert.match(await go('return $("strip-timer").textContent'),/Vegetables/);
+ assert.equal(await go('type("close visual");return show("overlay")'),false);
+ assert.equal(await go('return $("step-title").textContent'),'Soften the vegetables');
+ assert.equal(await go('return show("step-source-slot")&&$("step-source-slot").textContent.includes("No source clip is verified")'),true);
+ assert.equal(await go('return $("start-step-timer").disabled'),true);
+ assert.equal(await go('click("#strip-timer");return d.activeElement.id'),'timing-title');
+ assert.equal(await go('type("next");return $("step-title").textContent'),'Stir in garlic and spices');
+ assert.equal(await go('type("action done");type("next");type("show me");return [show("overlay"),$("overlay-title").textContent,$("timer-list").children.length].join("|")'),'true|A gentle simmer|2');
+ await sleep(2500);
+ assert.match(await go('return $("alerts").textContent'),/spices timer finished.*Dry run/s);
+ assert.equal(await go('type("back");return show("step-pane")&&$("step-title").textContent'), 'Reduce the tomato sauce');
+ assert.equal(await go('type("open video");return Boolean(document.querySelector("iframe"))'),false);
+ assert.equal(await go('click("#play-visual");return document.querySelector("iframe").src'),'https://www.youtube-nocookie.com/embed/m5Kn9WmOCrw?autoplay=1');
+ assert.equal(await go('click("#visual-fallback");return $("overlay-title").textContent'),'A gentle simmer');
+ assert.equal(await go('type("back");type("next");return $("next").disabled'),true);
+ assert.match(await go('return $("reply").textContent'),/Crack one egg.*lid on.*Are all the eggs/s);
+ assert.match(await go('type("yes");return $("reply").textContent'),/simulated countdown 12 seconds/);
+ assert.match(await go('return $("timer-list").textContent'),/eggs/);
+ await sleep(12800);
+ assert.match(await go('return $("alerts").textContent'),/spices timer finished.*eggs timer finished/s);
+ assert.equal(await go('type("both are firm");type("next");click("#finish");return show("done-pane")'),true);
+ assert.match(await go('return $("usage-list").textContent'),/Open recipe video/);
+ assert.equal(await go('click("#open-test-tools");return $("test-tools").open&&$("usage").open'),true);
+ assert.match(await go('$("trace-search").value="sunflower";$("trace-search").dispatchEvent(new Event("input"));return $("trace-list").textContent'),/You: Can I use sunflower oil.*Stir:.*sunflower oil/s);
+ await checkFit(320);
+ assert.equal(errs.length,0,JSON.stringify(errs));
+ console.log('Chrome checked 1240/390/320px, mocked spoken setup, cooking instruction with one lesson and an affirmative-triggered timer, a running timer across oil substitution and focus-based return, visible source cue, searchable trace, context and timers across help, egg gate and Done. No real microphone, playback or Gemini used.');
+ }
+}finally{ws?.close();app.kill();await sleep(300);await rm(tmp,{recursive:true,force:true}).catch(()=>{});}

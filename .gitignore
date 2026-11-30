@@ -1,0 +1,9 @@
+.env
+.env.*
+!.env.example
+node_modules/
+.DS_Store
+*.pem
+*.key
+stir-turn-history*.json
+stir-cook-usage*.json
