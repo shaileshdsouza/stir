@@ -86,7 +86,9 @@ function recordTransport(event){
 }
 function voiceFeedback({phase,reason,code,text,interim,missingAudio,firstReplyMs,timingBasis,providerStatus,httpStatus,kind,clean,wasReady,message:transportMessage}={}){
  if(phase&&Object.hasOwn(settledPhases,phase)){
-  const label=live?.textOnly&&live?.active?(phase==='speaking'?'Gemini speaking · mic off':'Gemini answer · mic off'):settledPhases[phase];setImportedVoiceStatus(label,!['off','disconnected'].includes(phase));set('inline-phase',label);set('strip-mic',label);set('voice-state',label);
+  const answerOnly=live?.textOnly&&live?.active;
+  const label=answerOnly?(phase==='speaking'?'Gemini speaking · mic off':'Gemini answer · mic off'):settledPhases[phase];
+  setImportedVoiceStatus(label,!['off','disconnected'].includes(phase),answerOnly?'answer':phase);set('inline-phase',label);set('strip-mic',label);set('voice-state',label);
   $('voice-state').dataset.on=String(!['off','disconnected'].includes(phase));
  }
  if(interim&&text){set('heard-preview','Hearing: '+text);show('heard-preview',true);}
@@ -310,8 +312,10 @@ const browser=createBrowserVoice({getLang:()=>voiceLocale[voiceLanguage()],setSt
  if(!flags?.active&&s!=='Opening microphone…')pendingSetupPrompt=null;
  paintProfile();
 },onCommand:routeBrowserTurn,toneEnabled:()=>$('connection-tones').checked,onFeedback:voiceFeedback,onVoiceEvent:e=>trace.record({route:'browser speech',...e})});
-function setImportedVoiceStatus(phase,on){
- set('import-voice-state',phase);
+function setImportedVoiceStatus(label,on,phase='off'){
+ set('import-voice-state',label);
+ $('import-voice-state').dataset.phase=phase;
+ $('strip-mic').dataset.phase=phase;
  if(liveConfig.hosted)paintVoiceRoute();else set('import-voice-toggle',on?'Turn mic off':'Talk to Stir');
  $('import-voice-toggle').setAttribute('aria-pressed',String(on));
 }
@@ -326,7 +330,7 @@ $('import-voice-toggle').onclick=()=>{
 $('import-type-toggle').onclick=()=>{typing=!typing;paint();if(typing)focusHere('typed');};
 function voiceStatus(text,on=false,speaking=false){
  const status=speaking?'Speaking':on?(/opening|starting|getting ready/i.test(text)?'Connecting…':'Listening'):/paused/i.test(text)?'Paused':'Mic off';
- if(!live?.active&&!live?.ready)setImportedVoiceStatus(status,on);
+ if(!live?.active&&!live?.ready)setImportedVoiceStatus(status,on,speaking?'speaking':on?(status==='Listening'?'listening':'connecting'):'off');
  if(!live?.active&&!live?.ready){set('strip-mic',status);set('voice-state',status);set('inline-phase',status);$('voice-state').dataset.on=String(on);}
  $('strip-voice').textContent=on?'Turn mic off':'Voice controls';
  set('mic-status',text);$('mic-status').dataset.on=String(on);$('mic').disabled=!!live?.active||!browser.supported;

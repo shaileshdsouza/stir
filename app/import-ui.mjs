@@ -158,6 +158,7 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
  function showRecipe(r){
   const stepNow=r.steps[session.index],videoNow=r.media.find(m=>youtubeId(m.url)),clipNow=importedStepClip(stepNow,videoNow);
   const previous=root.querySelector(':scope > .active-import-step:not(.import-finish)');
+  const stepChanged=previous&&previous.dataset.stepIndex!==String(session.index);
   const keep=Boolean(previous&&session.started&&!session.done&&session.followVideo&&clipNow?.kind==='publisher'&&activeVideo?.ready&&activeVideo.id===youtubeId(videoNow?.url));
   if(!keep){stopStep?.();activeVideo=null;}
   restoreVoice();if(talk&&root.contains(talk))root.after(talk);
@@ -231,9 +232,10 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
    status.textContent=r.sourceKind==='gemini-video-draft'?'You reviewed this video-analysis draft.':'';
    return;
   }
-  const section=add(root,'section');section.className='active-import-step';
+  const section=add(root,'section');section.className='active-import-step';section.dataset.stepIndex=String(session.index);
   add(section,'p','STEP '+(session.index+1)+' OF '+r.steps.length).className='eyebrow';
   const stepTitle=add(section,'h3',step.title??'Step '+(session.index+1));stepTitle.id='import-step-title';stepTitle.tabIndex=-1;
+  if(stepChanged)stepTitle.setAttribute('data-step-arrives','');
   const body=add(section,'div');body.className='guided-step-grid';
   const sourceVisual=add(body,'aside');sourceVisual.className='active-step-visual';
   const quickVoice=add(body,'div');quickVoice.className='cook-voice-quick';
@@ -283,6 +285,7 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
   const dry=add(dryLabel,'input');dry.type='checkbox';dry.checked=session.dry;dry.disabled=!!session.timer;dry.id='import-dry';
   dryLabel.append(' Dry run: simulated timings');dry.onchange=()=>{session.dry=dry.checked;};
   if(keep){
+   previous.dataset.stepIndex=String(session.index);
    const oldBody=previous.querySelector('.guided-step-grid'),oldAside=oldBody.querySelector('.active-step-visual');
    oldBody.querySelector('.cook-voice-quick').replaceWith(quickVoice);
    oldBody.querySelector('.import-step-instruction').replaceWith(instruction);

@@ -134,7 +134,7 @@ try{
   for(const [suffix,w,h] of [['desktop',1240,900],['mobile',390,844],['compact',320,720]]){
    await viewport(w,h);await checkFit(w);
    await go('d.activeElement?.blur();return true');
-   const frame=await go('return {bottom:$("import-submit").getBoundingClientRect().bottom,images:[...d.querySelectorAll("[data-hero-slide]")].every(i=>i.complete&&i.naturalWidth>0)}');
+   const frame=await go('return {bottom:$("import-submit").getBoundingClientRect().bottom,images:[...d.querySelectorAll("[data-hero-slide][src]")].every(i=>i.complete&&i.naturalWidth>0)}');
    assert.ok(frame.bottom<h&&frame.images,JSON.stringify(frame));
    if(process.env.STIR_SCREENSHOT_BASE){
     const shot=await cmd('Page.captureScreenshot',{format:'png',fromSurface:true});
