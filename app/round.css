@@ -341,3 +341,7 @@ body[data-cook=source][data-imported=false] .hero .eyebrow{margin-block:0 .45rem
 .more-examples ul,.hosted-site-list ul{margin:.25rem 0 0;padding-inline-start:1.2rem}
 .more-examples button{min-height:35px;text-align:left}
 .hosted-site-list p{margin:.35rem 0 0}
+.step-player-feature:has(iframe){min-height:200px}
+.step-player-feature:has(iframe)>button:not([hidden]){z-index:2}
+
+#import-output .step-player-feature iframe{height:100%}

@@ -37,6 +37,14 @@ try{
  await cmd('Page.enable');
  await cmd('Page.addScriptToEvaluateOnNewDocument',{source:`
     window.__speech=[];
+    if(${Boolean(process.env.STIR_SMOKE_FOLLOW_PLAYER)}){
+     window.__chapters=[];window.__paused=0;
+     window.YT={Player:class{
+      constructor(frame,cfg){window.__videoFrame=frame;queueMicrotask(()=>cfg.events.onReady({target:this}));}
+      mute(){} loadVideoById(p){window.__chapters.push(p);} pauseVideo(){window.__paused++;}
+      getCurrentTime(){return 0;} getPlayerState(){return 1;} destroy(){window.__videoFrame=null;}
+     }};
+    }
     if(${Boolean(process.env.STIR_SMOKE_ANALYSIS)}){
       const fetchOrig=window.fetch.bind(window);window.__analysis=0;
       window.fetch=(url,opt)=>{
@@ -215,10 +223,14 @@ try{
    const timerBefore=await go('return $("import-timer").textContent');
    assert.match(await go('return d.querySelector(".active-step-visual").textContent'),/Play step chapter/);
    await go('click(".active-step-visual .step-player button")');
+   if(process.env.STIR_SMOKE_FOLLOW_PLAYER)await sleep(100);
    assert.match(await go('return d.querySelector(".active-step-visual iframe").src'),/start=103&end=145/);
    await go('click(".import-persistent-controls button:last-child")');
    assert.match(await go('return $("import-output").textContent'),/STEP 2 OF 5/);
-   assert.match(await go('return d.querySelector(".active-step-visual iframe").src'),/start=145&end=170/);
+   if(process.env.STIR_SMOKE_FOLLOW_PLAYER){
+    assert.equal(await go('return d.querySelector(".active-step-visual iframe")===window.__videoFrame'),true);
+    assert.deepEqual(await go('return window.__chapters.at(-1)'),{videoId:'QOUd3lvuhMM',startSeconds:145,endSeconds:170});
+   }else assert.match(await go('return d.querySelector(".active-step-visual iframe").src'),/start=145&end=170/);
    assert.equal(await go('return !$("import-timer").hidden'),true);
    assert.ok(timerBefore);
    await go('click(".import-persistent-controls button:first-child")');

@@ -62,18 +62,46 @@ function loadYoutubeAPI(){
  return youtubeApi;
 }
 // Pausing never destroys, remounts, seeks, or changes the cooking state.
-export function connectStepPlayer(frame,load=loadYoutubeAPI){
- let player=null,ready=false,desired=null,closed=false;
+export function connectStepPlayer(frame,load=loadYoutubeAPI,{videoId,clip,onBlocked}={}){
+ let player=null,ready=false,desired=null,closed=false,range=clip??null,pending=Boolean(clip),watch=null;
+ const clear=()=>{if(watch!==null)clearInterval(watch);watch=null;};
+ function guard(){
+  if(watch!==null||!range)return;
+  watch=setInterval(()=>{
+   if(closed||!frame.isConnected){clear();return;}
+   try{
+    const current=player?.getCurrentTime?.();
+    if(player?.getPlayerState?.()===1&&Number.isFinite(current)&&current>=range.endSeconds){player.pauseVideo();clear();}
+   }catch{}
+  },200);
+ }
  function apply(){
   if(!ready||closed)return;
   try{
-   if(desired==='paused')player?.pauseVideo();
-   if(desired==='playing')player?.playVideo();
-  }catch{}
+   if(desired==='paused'){player?.pauseVideo();clear();return;}
+   if(pending&&range&&videoId&&typeof player?.loadVideoById==='function'){
+    pending=false;player.mute?.();
+    player.loadVideoById({videoId,startSeconds:range.startSeconds,endSeconds:range.endSeconds});
+    guard();return;
+   }
+   if(desired==='playing'){player?.playVideo();guard();}
+  }catch{onBlocked?.();}
  }
  load().then(YT=>{
-  if(!YT?.Player||closed||!frame.isConnected)return;
-  try{player=new YT.Player(frame,{events:{onReady(event){player=event.target;ready=true;apply();}}});}catch{}
- }).catch(()=>{});
- return {pause(){desired='paused';apply();},resume(){desired='playing';apply();},destroy(){closed=true;try{player?.destroy();}catch{}}};
+  if(closed||!frame.isConnected)return;
+  if(!YT?.Player){onBlocked?.();return;}
+  try{player=new YT.Player(frame,{events:{
+   onReady(event){player=event.target;ready=true;apply();},
+   onAutoplayBlocked(){onBlocked?.();},
+   onError(){onBlocked?.();},
+   onStateChange(event){if(event.data===1)guard();else if(event.data===0)clear();},
+  }});}catch{onBlocked?.();}
+ }).catch(()=>{if(!closed)onBlocked?.();});
+ return {
+  get ready(){return ready&&!closed;},
+  clip(next){range=next;pending=true;desired='playing';clear();apply();},
+  pause(){desired='paused';apply();},
+  resume(){desired='playing';apply();},
+  destroy(){closed=true;clear();try{player?.destroy();}catch{}},
+ };
 }

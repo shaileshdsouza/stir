@@ -40,3 +40,28 @@ test('a single shared action and ingredient ties differently worded source label
  assert.equal(selectStepClip({title:'Add the Eggs: Crack five eggs into the wells.'},media)?.startSeconds,260);
  assert.equal(selectStepClip({title:'Simmer the Tomatoes'},media),null);
 });
+
+test('an enabled player loads successive bounded chapters, mutes and pauses at the chapter end',async()=>{
+ const calls=[];let events,seconds=0;
+ const iframe={isConnected:true};
+ const controller=connectStepPlayer(iframe,async()=>({Player:class{
+  constructor(_,options){events=options.events;queueMicrotask(()=>events.onReady({target:this}));}
+  mute(){calls.push('mute');}
+  loadVideoById(clip){calls.push(clip);}
+  getPlayerState(){return 1;}
+  getCurrentTime(){return seconds;}
+  pauseVideo(){calls.push('pause');}
+  destroy(){calls.push('destroy');}
+ }}),{videoId:'QOUd3lvuhMM',clip:{startSeconds:103,endSeconds:145},onBlocked:()=>calls.push('blocked')});
+ await new Promise(r=>setTimeout(r,0));
+ assert.equal(controller.ready,true);
+ controller.clip({startSeconds:145,endSeconds:170});
+ events.onAutoplayBlocked();
+ seconds=170;await new Promise(r=>setTimeout(r,250));
+ controller.destroy();
+ assert.deepEqual(calls,[
+  'mute',{videoId:'QOUd3lvuhMM',startSeconds:103,endSeconds:145},
+  'mute',{videoId:'QOUd3lvuhMM',startSeconds:145,endSeconds:170},
+  'blocked','pause','destroy',
+ ]);
+});
