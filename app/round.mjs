@@ -135,7 +135,7 @@ $('close-test-tools').onclick=()=>testing.close();
 const liveButton=$('live'), usage=createUsage(paintUsage), trace=createTrace(paintTrace);
 const modelControl=$('live-model');
 const cookId=crypto.randomUUID();
-let available={free:false,paid:false}, lockedProfile=null, liveConfig={}, hostedRemaining=null, hostedBlocked=false, hostedPaidOffered=false, hostedAttempted=false;
+let available={free:false,paid:false}, lockedProfile=null, liveConfig={}, hostedRemaining=null, hostedBrowserLimit=5, hostedBlocked=false, hostedPaidOffered=false, hostedAttempted=false;
 const profileControl=$('profile');
 const switchVoice=el('button');
 switchVoice.type='button';switchVoice.hidden=true;
@@ -164,7 +164,7 @@ function paintProfile(){
  set('import-voice-notice',available.free?'Voice is optional. Talk to Stir uses Gemini Live on the configured project.':'Voice is optional. Talk to Stir uses your browser’s speech service.');
  profileControl.disabled=true;
  if(liveConfig.hosted){
-  const left=hostedRemaining===null?'Up to two voice starts per browser, up to 3 minutes each.':(2-hostedRemaining)+' of 2 voice starts used'+(hostedRemaining===0?' on this browser.':' · free voice up to 3 minutes.');
+  const left=hostedRemaining===null?'Up to '+hostedBrowserLimit+' voice starts per browser, subject to shared availability.':(hostedBrowserLimit-hostedRemaining)+' of '+hostedBrowserLimit+' voice starts used'+(hostedRemaining===0?' on this browser.':' · free voice up to 3 minutes.');
   const mode=browser.active?'Browser voice: reads recipe steps and handles supported cooking questions; it isn’t Gemini.':live?.active?'Gemini Live: ask cooking questions out loud.':'Guided Cook: follow the recipe or type without using a Gemini session.';
   set('import-voice-notice',mode+' '+(hostedBlocked&&hostedRemaining!==0?'Gemini’s shared preview allowance is unavailable.':left));
  }
@@ -173,7 +173,7 @@ function paintProfile(){
  liveButton.disabled=!available[chosen]||(liveConfig.hosted&&(hostedRemaining===0||hostedBlocked)&&!live?.active);
  liveButton.textContent=live?.active?'Disconnect Gemini':chosen==='paid'?'Start Gemini Live · Paid':'Start Gemini Live · Free';
  paintVoiceRoute();
- set('profile-note',liveConfig.hosted?'Free preview: up to two 3-minute Gemini Live sessions per browser. Shared limits also apply.':'Only a Free project can connect. Paid and external models are disabled. Dry run changes timers only.');
+ set('profile-note',liveConfig.hosted?'Free preview: up to '+hostedBrowserLimit+' Gemini Live starts per browser, 3 minutes each. Shared limits also apply.':'Only a Free project can connect. Paid and external models are disabled. Dry run changes timers only.');
 }
 profileControl.onchange=paintProfile;
 function paintUsage(){
@@ -623,6 +623,7 @@ function startLive(profile='free'){
  voiceConsent.dataset.profile=profile;
  set('voice-consent-title',backup?'Try backup voice':'Talk to Stir');
  set('voice-consent-start',backup?'Start backup voice':'Start free voice');
+ set('voice-consent-limit','Ask cooking questions out loud. Up to '+hostedBrowserLimit+' starts per browser. Free voice runs up to 3 minutes per start, subject to shared availability.');
  show('voice-consent-free',!backup);
  show('voice-consent-auto-paid',!backup&&liveConfig.hostedAutoPaid);
  show('voice-consent-paid',backup);
@@ -633,7 +634,7 @@ function connectLive(profile){
  if(liveConfig.hosted){hostedPaidOffered=false;hostedAttempted=true;}
  lockedProfile=profile;paintProfile();
  browser.stop();
- live=new LiveVoice({usage,profile,cookId,liveConfig:{...liveConfig,model:liveConfig.hosted?liveConfig.model:modelControl.value},trace,onSessionQuota:(n,route)=>{if(Number.isInteger(n)&&n>=0&&n<=2){hostedRemaining=n;if(route==='paid'||route==='free'){set('import-voice-route',route==='paid'?'Paid backup · Stir’s credits':'Free voice');show('import-voice-route',true);}paintProfile();}},onReady:()=>{paintProfile();if(voiceSetting()==='auto'){set('reply','Speak in the language you prefer. I’ll follow each turn.');return;}if(imports.active){const first=imports.command('repeat');if(first&&!live.cueSetup(first,'imported recipe step'))localAlert(first,'local prepared narration');return;}const q=timerConfirmation(state);const coach=stepCoaching(state,voiceLanguage());const cue=setupPrompt(state)?.id==='appliance'?buildNarration(state,voiceLanguage()).intro:setupPrompt(state)?.line??coach?.text;if(q&&cue)activeTimerPrompt=q.id;if(cue)localAlert(cue,'local prepared narration');},language:liveLanguage(),detail:'teach',toneEnabled:()=>$('connection-tones').checked,onDiagnostic:recordTransport,onFeedback:info=>{if(liveConfig.hosted&&info?.kind==='hosted-free-quota'){hostedPaidOffered=true;paintProfile();}if(liveConfig.hosted&&['hosted-browser','hosted-network','hosted-pilot'].includes(info?.kind)){hostedBlocked=true;if(info.kind==='hosted-browser')hostedRemaining=0;paintProfile();}voiceFeedback(info);},onStatus:(msg,active,speaking)=>{voiceStatus(msg,active,speaking);paintProfile();},onHeard:t=>{lastActivity=Date.now();set('heard','You: '+t);show('heard',true);},onReply:t=>{if(!localSpeaking)set('reply',t);},onCommand:(t,meta)=>liveConfig.hosted?hostedCommand(t,meta):runText(t,{cloud:true})});live.start();
+ live=new LiveVoice({usage,profile,cookId,liveConfig:{...liveConfig,model:liveConfig.hosted?liveConfig.model:modelControl.value},trace,onSessionQuota:(n,route)=>{if(Number.isInteger(n)&&n>=0&&n<=hostedBrowserLimit){hostedRemaining=n;if(route==='paid'||route==='free'){set('import-voice-route',route==='paid'?'Paid backup · Stir’s credits':'Free voice');show('import-voice-route',true);}paintProfile();}},onReady:()=>{paintProfile();if(voiceSetting()==='auto'){set('reply','Speak in the language you prefer. I’ll follow each turn.');return;}if(imports.active){const first=imports.command('repeat');if(first&&!live.cueSetup(first,'imported recipe step'))localAlert(first,'local prepared narration');return;}const q=timerConfirmation(state);const coach=stepCoaching(state,voiceLanguage());const cue=setupPrompt(state)?.id==='appliance'?buildNarration(state,voiceLanguage()).intro:setupPrompt(state)?.line??coach?.text;if(q&&cue)activeTimerPrompt=q.id;if(cue)localAlert(cue,'local prepared narration');},language:liveLanguage(),detail:'teach',toneEnabled:()=>$('connection-tones').checked,onDiagnostic:recordTransport,onFeedback:info=>{if(liveConfig.hosted&&info?.kind==='hosted-free-quota'){hostedPaidOffered=true;paintProfile();}if(liveConfig.hosted&&['hosted-browser','hosted-network','hosted-pilot'].includes(info?.kind)){hostedBlocked=true;if(info.kind==='hosted-browser')hostedRemaining=0;paintProfile();}voiceFeedback(info);},onStatus:(msg,active,speaking)=>{voiceStatus(msg,active,speaking);paintProfile();},onHeard:t=>{lastActivity=Date.now();set('heard','You: '+t);show('heard',true);},onReply:t=>{if(!localSpeaking)set('reply',t);},onCommand:(t,meta)=>liveConfig.hosted?hostedCommand(t,meta):runText(t,{cloud:true})});live.start();
 };
 function pause(){if(voiceConsent.open)voiceConsent.close();if(live?.active)live.close('Gemini paused because you left this tab.','visibility pause');if(browser.active)browser.stop('Microphone paused because you left this tab.');}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();else paintTimers(Date.now());});window.addEventListener('pagehide',pause);
@@ -643,5 +644,5 @@ setInterval(()=>{
  paintTimers(now);
  if(!document.hidden&&!localSpeaking&&!live?.turnBusy&&(!live?.active||live.sources.size===0)&&$('tips-on').checked&&now-lastActivity>=(state.dry?3500:22000)&&(state.stage==='prep'||(state.stage==='cook'&&steps[state.step].id==='sauce'))&&state.tip==='unseen')run('due-tip',{},{activity:false});
 },250);
-fetch('/api/status').then(r=>r.json()).then(x=>{available=x.profiles??available;timerSounds.setPacks(x.timerVoicePacks);imports.setAnalysisEnabled(x.videoAnalysis);liveConfig={model:x.model,version:x.version,hosted:x.hostedGemini===true,hostedAutoPaid:x.paidBackupAuto===true};if(hostedRemaining===null&&Number.isInteger(x.voiceSessionsRemaining)&&x.voiceSessionsRemaining>=0&&x.voiceSessionsRemaining<=2)hostedRemaining=x.voiceSessionsRemaining;if(x.model&&x.models?.includes(x.model)){if(!Array.from(modelControl.options).some(y=>y.value===x.model)){const option=el('option',x.model);option.value=x.model;modelControl.append(option);}modelControl.value=x.model;}show('live',x.gemini===true);show('profiles',x.gemini===true);paintProfile();}).catch(()=>{});
+fetch('/api/status').then(r=>r.json()).then(x=>{available=x.profiles??available;timerSounds.setPacks(x.timerVoicePacks);imports.setAnalysisEnabled(x.videoAnalysis);liveConfig={model:x.model,version:x.version,hosted:x.hostedGemini===true,hostedAutoPaid:x.paidBackupAuto===true};if(Number.isInteger(x.browserLimit)&&x.browserLimit>0&&x.browserLimit<=20)hostedBrowserLimit=x.browserLimit;if(hostedRemaining===null&&Number.isInteger(x.voiceSessionsRemaining)&&x.voiceSessionsRemaining>=0&&x.voiceSessionsRemaining<=hostedBrowserLimit)hostedRemaining=x.voiceSessionsRemaining;if(x.model&&x.models?.includes(x.model)){if(!Array.from(modelControl.options).some(y=>y.value===x.model)){const option=el('option',x.model);option.value=x.model;modelControl.append(option);}modelControl.value=x.model;}show('live',x.gemini===true);show('profiles',x.gemini===true);paintProfile();}).catch(()=>{});
 paint();paintUsage();paintTrace();voiceStatus('Microphone off.');show('boot-help',false);

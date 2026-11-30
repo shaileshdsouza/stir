@@ -55,8 +55,9 @@ verified as Free and without billing. Do not put it in Git, a plain variable,
 or client code. Clear that secret to disable hosted voice.
 
 The site discloses that audio goes directly to Google before requesting the
-microphone. The preview grants up to two short sessions per browser, up to
-three minutes each. Shared network and whole-demo limits apply. The Worker
+microphone. The preview grants up to five starts per browser, with free voice up to
+three minutes per start. The demo still allows six successful starts per network,
+twelve across the preview, and two concurrent voice connections. The Worker
 stores a keyed network digest, not raw IPs, and uses a SQLite Durable Object
 for atomic allocation. The browser receives only a single-use, short-lived
 Google credential with a fixed cooking-only session configuration. If Google

@@ -1,7 +1,7 @@
 import {makeLiveSetup} from './app/live.mjs';
 const model='gemini-3.8-live',version='v1beta';
 const maxMs=180000, joinMs=30000, slotMs=maxMs+10000;
-const browserLimit=2, networkLimit=6, totalLimit=12, maxAttempts=18, maxActive=2;
+const browserLimit=5, networkLimit=6, totalLimit=12, maxAttempts=18, maxActive=2;
 const paidMax=3,paidMs=600000,permitMs=120000;
 const cookieName='__Host-stir-voice', encoder=new TextEncoder();
 const json=(status,data)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
@@ -117,7 +117,7 @@ export class StirVoiceQuota {
    return null;
   });
   if(decision){
-   const copy={browser:'You’ve used both Gemini preview sessions in this browser. Guided Cook is still available.',network:'The shared network’s Gemini preview allowance is used up. Guided Cook is still available.',pilot:'The Gemini preview has used its shared allowance. Guided Cook is still available.',busy:'Both Gemini Live slots are in use. Try again in a few minutes, or keep using Guided Cook.',paid:'Paid backup was not offered for this request, has expired, or has reached its demo limit.'};
+   const copy={browser:'You’ve used all five Gemini preview starts in this browser. Guided Cook is still available.',network:'The shared network’s Gemini preview allowance is used up. Guided Cook is still available.',pilot:'The Gemini preview has used its shared allowance. Guided Cook is still available.',busy:'Both Gemini Live slots are in use. Try again in a few minutes, or keep using Guided Cook.',paid:'Paid backup was not offered for this request, has expired, or has reached its demo limit.'};
    return problem(429,copy[decision],'hosted-'+decision);
   }
   let grant=null,quota=false,providerStatus=null;

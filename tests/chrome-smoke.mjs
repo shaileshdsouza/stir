@@ -151,7 +151,7 @@ try{
   await go('$("import-voice-toggle").focus();click("#import-voice-toggle")');
   assert.equal(await go('return $("voice-consent").open&&d.activeElement.id==="voice-consent-cancel"'),true);
   assert.equal(await go('return $("voice-consent").getAttribute("aria-labelledby")'),"voice-consent-title");
-  assert.match(await go('return $("voice-consent-free").textContent'),/Ask cooking questions out loud.*two free voice sessions, up to 3 minutes each.[\s\S]*may be used to improve Google/);
+  assert.match(await go('return $("voice-consent-free").textContent'),/Ask cooking questions out loud.*Up to 5 starts per browser.*up to 3 minutes per start[\s\S]*may be used to improve Google/);
   assert.deepEqual(await go('return [window.__micCalls,window.__paidCalls.length]'),[0,0]);
   assert.equal(await go('return show("voice-consent-auto-paid")'),true);
   assert.match(await go('return $("voice-consent-auto-paid").textContent'),/quota.*up to 10 minutes.*Stir’s demo credits/);
@@ -173,7 +173,7 @@ try{
   await go('$("import-voice-toggle").focus();click("#import-voice-toggle")');
   assert.equal(await go('return $("voice-consent").open&&d.activeElement.id==="voice-consent-cancel"'),true);
   assert.equal(await go('return $("voice-consent").getAttribute("aria-labelledby")'),"voice-consent-title");
-  assert.match(await go('return $("voice-consent-free").textContent'),/Ask cooking questions out loud.*two free voice sessions, up to 3 minutes each.[\s\S]*may be used to improve Google/);
+  assert.match(await go('return $("voice-consent-free").textContent'),/Ask cooking questions out loud.*Up to 5 starts per browser.*up to 3 minutes per start[\s\S]*may be used to improve Google/);
   assert.deepEqual(await go('return [window.__micCalls,window.__paidCalls.length]'),[0,0]);
   assert.equal(await go('return show("voice-consent-auto-paid")'),false);
   await cmd('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});

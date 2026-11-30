@@ -32,16 +32,19 @@ test('Google provisioner uses a bounded one-use v1beta token and locks the model
  });
  assert.equal(d.token,'auth_tokens/opaque-test');assert.equal(d.sessionExpiresAt,now+180000);
 });
-test('same signed browser gets two sessions across IPs; concurrent attempts cannot exceed two',async t=>{
+test('same signed browser gets five starts across IPs while at most two may be concurrent',async t=>{
  let calls=0;const w=world(t,async()=>Response.json({name:'auth_tokens/fake-'+(++calls)}));
  const first=await w.request(options());assert.equal(first.status,200);
- assert.equal((await first.json()).remaining,1);
+ assert.equal((await first.json()).remaining,4);
  const cookie=first.headers.get('set-cookie').split(';')[0];
  assert.match(first.headers.get('set-cookie'),/Secure; HttpOnly; SameSite=Strict/);
  const res=await Promise.all([w.request(options(cookie,'198.51.100.30')),w.request(options(cookie,'198.51.100.31')),w.request(options(cookie,'198.51.100.32'))]);
  assert.deepEqual(res.map(r=>r.status).sort(),[200,429,429]);
- assert.equal((await res.find(r=>r.status===200).json()).remaining,0);
- assert.equal(calls,2);
+ assert.equal((await res.find(r=>r.status===200).json()).remaining,3);
+ for(const left of [2,1,0]){w.map.set('active',[]);const r=await w.request(options(cookie,'198.51.100.33'));assert.equal(r.status,200);assert.equal((await r.json()).remaining,left);}
+ w.map.set('active',[]);const later=await w.request(options(cookie,'198.51.100.34'));
+ assert.equal(later.status,429);assert.equal((await later.json()).kind,'hosted-browser');
+ assert.equal(calls,5);
  assert.equal([...w.map.keys()].some(k=>k.includes(addr)),false);
 });
 test('refuses cross-origin or no consent without a provider call; pre-token provider failure preserves visitor allowance',async t=>{
@@ -51,7 +54,7 @@ test('refuses cross-origin or no consent without a provider call; pre-token prov
  assert.equal(calls,0);
  const bad=await w.request(options());assert.equal(bad.status,502);assert.doesNotMatch(await bad.text(),/do not leak/);
  const cookie=bad.headers.get('set-cookie').split(';')[0];
- const good=await w.request(options(cookie));assert.equal(good.status,200);assert.equal((await good.json()).remaining,1);
+ const good=await w.request(options(cookie));assert.equal(good.status,200);assert.equal((await good.json()).remaining,4);
  assert.equal(w.map.get('attempts'),2);
 });
 test('network, concurrency and whole-pilot caps stay enforced even when a browser resets',async t=>{
@@ -150,7 +153,7 @@ test('automatic paid readiness may return a paid credential, without extending s
  const w=world(t,async(_url,req)=>req.headers['x-goog-api-key']===paid?Response.json({name:'auth_tokens/fake-paid-credential'}):Response.json({error:{status:'RESOURCE_EXHAUSTED',details:[{'@type':'type.googleapis.com/google.rpc.QuotaFailure',violations:[{quotaMetric:'sample'}]}]}},{status:429}),{STIR_HOSTED_PAID_BACKUP_ENABLED:'1',STIR_HOSTED_PAID_BACKUP_AUTO:'1',STIR_HOSTED_GEMINI_PAID_BACKUP_API_KEY:paid});
  const result=await w.request({...options(),body:JSON.stringify({cook:crypto.randomUUID(),profile:'free',consent:true,autoBackupConsent:true})});
  assert.equal(result.status,200);
- const data=await result.json();assert.equal(data.profile,'paid');assert.equal(data.remaining,1);
+ const data=await result.json();assert.equal(data.profile,'paid');assert.equal(data.remaining,4);
  assert.ok(data.sessionExpiresAt-Date.now()<=600000);
  assert.ok(data.sessionExpiresAt-Date.now()>590000);
  assert.equal(w.map.get('paid-attempts'),1);
@@ -186,12 +189,12 @@ test('hosted timer transcript survives with diagnostic recording off and is not 
 test('public read-only voice status resumes the signed browser count without provider use',async t=>{
  let calls=0;const w=world(t,async()=>Response.json({name:'auth_tokens/fake-'+(++calls)}));
  const get=cookie=>worker.fetch(new Request(origin+'/api/status',{headers:{cookie}}),w.env);
- assert.equal((await (await get('')).json()).voiceSessionsRemaining,2);
+ assert.equal((await (await get('')).json()).voiceSessionsRemaining,5);
  const first=await w.request(options());const cookie=first.headers.get('set-cookie').split(';')[0];
- assert.equal((await (await get(cookie)).json()).voiceSessionsRemaining,1);
- assert.equal((await (await get(cookie+'0000')).json()).voiceSessionsRemaining,2);
+ assert.equal((await (await get(cookie)).json()).voiceSessionsRemaining,4);
+ assert.equal((await (await get(cookie+'0000')).json()).voiceSessionsRemaining,5);
  assert.equal(calls,1);
  assert.equal((await w.request(options(cookie))).status,200);
- assert.equal((await (await get(cookie)).json()).voiceSessionsRemaining,0);
+ assert.equal((await (await get(cookie)).json()).voiceSessionsRemaining,3);
  assert.equal(calls,2);
 });
