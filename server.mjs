@@ -26,7 +26,7 @@ const paths = {
   '/dish-shakshuka.webp':'dish-shakshuka.webp','/dish-guacamole.webp':'dish-guacamole.webp',
   '/visual.mjs':'visual.mjs','/capsicum.svg':'capsicum.svg','/capsicum-photo.jpg':'capsicum-photo.jpg',
   '/import-ui.mjs':'import-ui.mjs','/turn-language.mjs':'turn-language.mjs','/ingredient-photos.mjs':'ingredient-photos.mjs',
-  ...Object.fromEntries(['black','herb','onion','garlic','paprika','salt','avocado','roma','white-onion','lime','sea-salt','parsley','olive-oil','egg','bread','parmesan','butter','canned-tomatoes','breakfast-sausage'].map(x=>['/photo-'+x+'.jpg','photo-'+x+'.jpg'])),
+  ...Object.fromEntries(['black','herb','onion','garlic','paprika','salt','avocado','roma','white-onion','lime','sea-salt','parsley','olive-oil','egg','bread','parmesan','butter','canned-tomatoes','breakfast-sausage','sugar'].map(x=>['/photo-'+x+'.jpg','photo-'+x+'.jpg'])),
   '/ingredient-match.mjs':'ingredient-match.mjs',
   '/timer-audio.mjs':'timer-audio.mjs',
   ...Object.fromEntries(['en','hi','kn'].map(x=>['/audio/timer-'+x+'.wav','audio/timer-'+x+'.wav'])),

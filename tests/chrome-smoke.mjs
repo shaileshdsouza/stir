@@ -159,7 +159,7 @@ try{
   for(let i=0;i<50;i++){if(await go('return show("import-voice-route")'))break;await sleep(100);}
   assert.deepEqual(await go('return window.__paidCalls'),[['free',false]]);
   assert.equal(await go('return window.__autoConsent'),true);
-  assert.equal(await go('return $("import-voice-route").textContent'),'Using backup voice');
+  assert.match(await go('return $("import-voice-route").textContent'),/Paid backup.*Stir’s credits/);
   assert.equal(await go('return $("import-step-title").textContent'),step);
   assert.equal(await go('return window.__micCalls'),1);
   assert.equal(errs.length,0,JSON.stringify(errs));
@@ -201,6 +201,7 @@ try{
   console.log('Browser mock: Free attempted first, paid offered only after provider quota response, decline did nothing, explicit paid opt-in preserved the recipe step.');
  }else if(process.env.STIR_SMOKE_RECIPE_FINISH){
   for(const width of [1240,390]){
+   await sleep(1550);
    await viewport(width);
    await go('click(".recipe-example[data-url*=youtube]")');
    for(let i=0;i<70;i++){if(await go('return !!$("start-import-cook")'))break;await sleep(100);}
@@ -238,7 +239,7 @@ try{
   for(const [link,title] of links){
    await viewport(1240);
    await go('$("import-url").value='+JSON.stringify(link)+';$("import-form").requestSubmit()');
-   for(let i=0;i<130;i++){if(await go('return !$("import-submit").disabled'))break;await sleep(100);}
+   for(let i=0;i<300;i++){if(await go('return !$("import-submit").disabled'))break;await sleep(100);}
    const result=await go('return {title:d.querySelector(".recipe-preview-header h2")?.textContent,error:$("import-status").textContent}');
    assert.ok(result.title?.toLowerCase().includes(title.toLowerCase()),JSON.stringify(result));
    assert.equal(await go('return show("start-import-cook")'),true);

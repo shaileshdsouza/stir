@@ -1,5 +1,6 @@
 // Real ingredient photographs. Keep source, credit, and licensing visible next to the image.
 export const ingredientPhotos=Object.freeze({
+ sugar:{title:'White granulated sugar',src:'/photo-sugar.jpg',alt:'White granulated sugar in a bowl',credit:'Douglas P Perkins · CC BY 3.0 · resized',source:'https://commons.wikimedia.org/wiki/File:Bowl_of_white_sugar_without_background.jpg',license:'https://creativecommons.org/licenses/by/3.0/'},
 
  butter:{title:'Butter (salt content not pictured)',src:'/photo-butter.jpg',alt:'A block of butter on a white plate; the photo cannot tell whether it is salted',credit:'Salicyna · CC BY-SA 4.0 · resized',source:'https://commons.wikimedia.org/wiki/File:Block_of_butter_20200928_080213.jpg',license:'https://creativecommons.org/licenses/by-sa/4.0/'},
  'canned-tomatoes':{title:'Canned whole peeled tomatoes',src:'/photo-canned-tomatoes.jpg',alt:'Example can labeled peeled San Marzano tomatoes',credit:'Jengod · CC BY-SA 4.0 · cropped to the peeled-tomato can',source:'https://commons.wikimedia.org/wiki/File:28_oz_cans_of_San_Marzano_tomatoes,_three_ways.jpg',license:'https://creativecommons.org/licenses/by-sa/4.0/'},

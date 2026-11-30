@@ -20,6 +20,7 @@ const known=[
  ['pepper',/\b(?:red (?:bell )?pepper|red capsicum)\b(?! (?:flakes|powder))/i]
 ];
 export function knownIngredientPhoto(text){
+ if(/^(?:(?:white|granulated) )?sugar$/.test(cleanIngredientName(text)??''))return ingredientPhotos.sugar;
  if(/^(?:(?:fine|coarse|flaky) )?sea salt$/.test(cleanIngredientName(text)??''))return ingredientPhotos['sea-salt'];
  if(/^(?:(?:table|fine|iodized) )?salt$/.test(cleanIngredientName(text)??''))return ingredientPhotos.salt;
 
