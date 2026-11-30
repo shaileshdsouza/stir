@@ -679,7 +679,7 @@ function mountEditorialCarousel(){
  const credit=$('stir-slide-credit');
  const motion=matchMedia('(prefers-reduced-motion: reduce)');
  const rotation=$('stir-rotation'), jump=$('stir-try'), announce=$('stir-slide-announcement');
- let index=0, playing=!motion.matches, hovering=false, focusInside=false, timer;
+ let index=0, requestedIndex=0, navigation=0, playing=!motion.matches, hovering=false, focusInside=false, timer;
  const isEntry=()=>document.body.dataset.cook==='source'&&document.body.dataset.imported==='false';
  let entry=isEntry();
  const schedule=()=>{
@@ -691,14 +691,30 @@ function mountEditorialCarousel(){
   rotation.textContent=playing?'Pause':'Play';
   rotation.setAttribute('aria-label',playing?'Pause slideshow':'Play slideshow');
  }
- function go(delta,manual){
-  index=(index+delta+slides.length)%slides.length;
-  const item=slides[index].dataset;
+ async function go(delta,manual){
+  clearTimeout(timer);
+  if(manual){playing=false;reflect();}
+  const pending=(requestedIndex+delta+slides.length)%slides.length;
+  requestedIndex=pending;
+  const request=++navigation, visual=slides[pending];
+  if(!visual.hasAttribute('src')&&visual.dataset.src){
+   visual.src=visual.dataset.src;
+  }
+  if(visual.dataset.src){
+   try{await visual.decode();}
+   catch{
+    if(request===navigation){visual.removeAttribute('src');announce.textContent='The featured photo could not load. Try the next recipe.';schedule();}
+    return;
+   }
+  }
+  if(request!==navigation||!isEntry())return;
+  index=pending;
+  const item=visual.dataset;
   slides.forEach((photo,i)=>photo.classList.toggle('is-current',i===index));
   set('stir-slide-name',item.title);set('stir-slide-meta',pad(index+1)+' / '+pad(slides.length)+' · Featured recipe');
   credit.href=item.creditUrl;credit.textContent=item.credit;
   jump.dataset.url=item.url;jump.firstChild.nodeValue='Try '+item.title+' ';
-  if(manual){playing=false;reflect();announce.textContent=item.title+', slide '+(index+1)+' of '+slides.length;}
+  if(manual)announce.textContent=item.title+', slide '+(index+1)+' of '+slides.length;
   schedule();
  }
  $('stir-prev').onclick=()=>go(-1,true);$('stir-next').onclick=()=>go(1,true);

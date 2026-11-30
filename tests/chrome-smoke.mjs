@@ -145,7 +145,14 @@ try{
   assert.equal(await go('return $("stir-rotation").textContent'),'Play');
   await go('const b=$("stir-next");b.focus();b.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true}));return true');
   assert.equal(await go('return $("stir-slide-name").textContent'),'Guacamole');
-  assert.match(await go('return $("stir-slide-announcement").textContent'),/Guacamole, slide 2 of 2/);
+  assert.equal(await go('return d.querySelectorAll("[data-hero-slide]").length'),10);
+  assert.equal(await go('return [...d.querySelectorAll("[data-hero-slide][data-src]")].every(x=>!x.hasAttribute("src"))'),true);
+  await go('click("#stir-next");return true');
+  for(let i=0;i<40&&(await go('return $("stir-slide-name").textContent'))!=='Chocolate chip cookies';i++)await sleep(30);
+  assert.equal(await go('return $("stir-try").dataset.url'),'https://sallysbakingaddiction.com/chewy-chocolate-chip-cookies/');
+  assert.equal(await go('return d.querySelector("[data-hero-slide].is-current").naturalWidth>0'),true);
+  await go('click("#stir-prev");return true');
+  assert.match(await go('return $("stir-slide-announcement").textContent'),/Guacamole, slide 2 of 10/);
   assert.equal(await go('return $("stir-slide-credit").textContent'),'Jazz Guy · CC BY 4.0');
   await cmd('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   assert.equal(await go('return getComputedStyle(d.querySelector(".stir-slide")).transitionDuration'),'0s');
