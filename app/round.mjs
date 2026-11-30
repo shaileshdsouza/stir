@@ -737,7 +737,7 @@ function startLive(profile='free',handoff=null){
  show('voice-consent-auto-paid',!hybridHandoff&&!backup&&liveConfig.hostedAutoPaid);
  show('voice-consent-paid',backup);
  handoffDisclosure.hidden=!hybridHandoff;
- handoffDisclosure.textContent=liveConfig.hosted?'Send the displayed question and relevant recipe text to Google’s Free tier, which may use the text to improve its services. This uses one Free session. No microphone audio is sent and no paid backup will start.':'Send the displayed question and relevant recipe text to Google through your configured Free project. No microphone audio is sent.';
+ handoffDisclosure.textContent=liveConfig.hosted?'Send the displayed question and cook context (recipe step, any substitutions you confirmed, and timer status) to Google’s Free tier, which may use the text to improve its services. This uses one Free session. No microphone audio is sent and no paid backup will start.':'Send the displayed question and cook context (recipe step, any substitutions you confirmed, and timer status) to Google through your configured Free project. No microphone audio is sent.';
  show('voice-consent-free',!hybridHandoff&&!backup&&liveConfig.hosted);
  voiceConsent.showModal();
 }
