@@ -46,3 +46,23 @@ Select `main` for production, disable branch previews, use
 `node --test tests/*.test.mjs` as the build command, and
 `npx --yes wrangler@4.106.0 deploy` as the deploy command. No Gemini secrets
 or user-supplied keys should be added to this preview.
+
+### Optional, limited Gemini Live in the hosted demo
+
+The hosted preview defaults to keyless. To enable its optional voice feature,
+configure the `STIR_HOSTED_GEMINI_FREE_API_KEY` **Secret** on the
+`stir-judge-preview` Worker, using a dedicated Gemini project explicitly
+verified as Free and without billing. Do not put it in Git, a plain variable,
+or client code. Clear that secret to disable hosted voice.
+
+The site discloses that audio goes directly to Google before requesting the
+microphone. The preview grants up to two short sessions per browser, up to
+three minutes each. Shared network and whole-demo limits apply. The Worker
+stores a keyed network digest, not raw IPs, and uses a SQLite Durable Object
+for atomic allocation. The browser receives only a single-use, short-lived
+Google credential with a fixed cooking-only session configuration. If Google
+does not issue a credential, the visitor's browser allowance is not spent,
+but the attempt still counts against the global abuse guard. If a credential
+was issued, a subsequent disconnect may still count. Guided Cook and typing
+remain usable without Gemini. Prompt restrictions reduce off-topic use, but
+cannot prevent Google receiving off-topic audio before the model interprets it.

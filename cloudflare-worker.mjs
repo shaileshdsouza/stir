@@ -1,3 +1,5 @@
+import {hostedVoice,liveMetadata,hostedToken} from './cloudflare-live.mjs';
+export {StirVoiceQuota} from './cloudflare-live.mjs';
 import {examples,video} from './cloudflare-examples.mjs';
 import {classifyRecipeSource} from './app/import-model.mjs';
 import {knownIngredientPhoto} from './app/ingredient-match.mjs';
@@ -5,7 +7,7 @@ import {knownIngredientPhoto} from './app/ingredient-match.mjs';
 const H={
  'X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin',
  'Permissions-Policy':'microphone=(self), camera=(), geolocation=()',
- 'Content-Security-Policy':"default-src 'self'; connect-src 'self'; img-src 'self' blob: https://upload.wikimedia.org https://thumb.wikimedia.org; media-src 'self'; frame-src https://www.youtube-nocookie.com; script-src 'self' https://www.youtube.com https://s.ytimg.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+ 'Content-Security-Policy':"default-src 'self'; connect-src 'self' wss://generativelanguage.googleapis.com; img-src 'self' blob: https://upload.wikimedia.org https://thumb.wikimedia.org; media-src 'self'; frame-src https://www.youtube-nocookie.com; script-src 'self' https://www.youtube.com https://s.ytimg.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
 };
 const types={html:'text/html; charset=utf-8',css:'text/css; charset=utf-8',js:'text/javascript; charset=utf-8',mjs:'text/javascript; charset=utf-8',jpg:'image/jpeg',svg:'image/svg+xml',wav:'audio/wav',m4a:'audio/mp4'};
 const assets=new Set(('index.html round.css round.mjs shak.mjs usage.mjs narration.mjs trace.mjs live.mjs voice.mjs mic-worklet.js recovery.mjs demo-script.mjs demo-cost.mjs visual.mjs capsicum.svg capsicum-photo.jpg import-ui.mjs turn-language.mjs ingredient-photos.mjs ingredient-match.mjs timer-audio.mjs countdown.mjs step-video.mjs pan.svg prep.svg wells.svg photo-black.jpg photo-herb.jpg photo-onion.jpg photo-garlic.jpg photo-paprika.jpg photo-salt.jpg audio/timer-en.wav audio/timer-hi.wav audio/timer-kn.wav audio/setup.m4a audio/prep.m4a audio/veg.m4a audio/spice.m4a audio/sauce.m4a audio/eggs.m4a audio/serve.m4a audio/tip.m4a audio/done.m4a').split(' '));
@@ -30,11 +32,12 @@ function importExample(raw){
 }
 export default {async fetch(request,env){
  const u=new URL(request.url),p=u.pathname,method=request.method;
- if(p==='/api/status'&&method==='GET')return json(200,{gemini:false,profiles:{free:false,paid:false},model:null,models:[],version:null,videoAnalysis:false,timerVoicePacks:[],build:'video-guide',preview:'cloudflare-supported-examples'});
- if(p==='/api/token'||p==='/api/video-analysis')return json(403,{error:'The public preview does not send requests to Gemini.'});
- if(p==='/api/import'||p==='/api/ingredient-photos'){
+ if(p==='/api/status'&&method==='GET'){const free=hostedVoice(env);return json(200,{gemini:free,profiles:{free,paid:false},model:null,models:[],version:null,...(free?liveMetadata:{}),hostedGemini:free,videoAnalysis:false,timerVoicePacks:[],build:'video-guide',preview:'cloudflare-supported-examples'});}
+ if(p==='/api/video-analysis'||(p==='/api/token'&&!hostedVoice(env)))return json(403,{error:'This option is not available on the hosted preview.'});
+ if(p==='/api/import'||p==='/api/ingredient-photos'||p==='/api/token'){
   if(method!=='POST'||request.headers.get('origin')!==u.origin||request.headers.get('sec-fetch-site')==='cross-site'||!/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type')??''))return json(403,{error:'Use the Stir preview on this origin.'});
   let body;try{body=JSON.parse(await limited(request,1200));}catch{return json(400,{error:'A small JSON request is required.'});}
+  if(p==='/api/token'){try{const response=await hostedToken(request,env,body);const h=new Headers(response.headers);for(const [k,v] of Object.entries(H))h.set(k,v);return new Response(response.body,{status:response.status,headers:h});}catch{return json(503,{error:'The Gemini session limit could not be checked. Guided Cook is still available.',kind:'hosted-unavailable'});}}
   if(p==='/api/import')return typeof body?.url==='string'?importExample(body.url):json(400,{error:'Provide one public recipe link.'});
   if(!Array.isArray(body?.ingredients)||body.ingredients.length>6||body.ingredients.some(x=>typeof x!=='string'||x.length>160))return json(400,{error:'Invalid ingredient list.'});
   return json(200,{photos:body.ingredients.map(x=>knownIngredientPhoto(x)??null)});
@@ -44,7 +47,7 @@ export default {async fetch(request,env){
  const upstream=await env.ASSETS.fetch(new Request(new URL(p,u),{method,headers:request.headers}));
  const h=new Headers(upstream.headers);for(const [key,value] of Object.entries(H))h.set(key,value);
  if(name==='index.html'&&method==='GET'&&upstream.ok){
-  const body=(await upstream.text()).replace('</main>', '<p style="padding:1rem;text-align:center">Hosted demo: try the two examples below the link field. Arbitrary-link import and Gemini aren’t enabled here.</p></main>');
+  const body=(await upstream.text()).replace('</main>', '<p style="padding:1rem;text-align:center">Hosted demo: try the two examples below the link field. Arbitrary-link import isn’t available here.</p></main>');
   h.delete('content-length');h.delete('etag');
   return new Response(body,{status:200,headers:h});
  }
