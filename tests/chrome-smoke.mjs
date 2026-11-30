@@ -207,6 +207,7 @@ try{
    assert.match(await go('return $("import-output").textContent'),/Publisher chapters/);
    assert.equal(await go('return d.activeElement.id'),'import-recipe-title');
    assert.equal(await go('return !!d.querySelector(".recipe-preview-header .import-dish-photo img")'),true);
+   assert.equal(await go('return getComputedStyle($("import-pane")).boxShadow'),'none');
    await screenshot('preview-'+width);
    await clickAt('#start-import-cook');
    assert.equal(await go('return $("import-recipe-title").textContent==="Check your ingredients"&&d.querySelectorAll(".import-ingredient-checklist input").length===12&&!!$("begin-import-cook")&&!$("import-step-title")&&!show("import-talk")'),true);

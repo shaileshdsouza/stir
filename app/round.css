@@ -197,7 +197,7 @@ body[data-imported=true] .layout{display:block;max-width:54rem;margin-inline:aut
 /* The finished dish is the goal. During cooking, the current technique takes over. */
 body[data-imported=true] main{max-width:1190px;padding-top:clamp(12px,3vw,36px)}
 body[data-imported=true] .layout,body[data-imported=true][data-import-started=false] .layout{max-width:67rem}
-body[data-imported=true] #import-pane{border:0;background:none;padding:0}
+body[data-imported=true] #import-pane{border:0;background:none;padding:0;box-shadow:none}
 body[data-imported=true] #import-output{margin-top:0}
 #import-status:empty{margin:0;display:none}
 #import-output :is(.recipe-preview-header,.import-prep-header,.import-cook-header){
@@ -230,7 +230,7 @@ body[data-imported=true] #import-output{margin-top:0}
 #import-output .import-ingredient-row:has(input:checked){background:#e9efe1;border-color:#9daf99}
 #import-output .import-ingredient-row figure{margin:0;display:grid;justify-items:center;gap:.1rem;max-width:52px}
 #import-output .import-ingredient-row figure img{width:43px;height:43px;border-radius:.38rem}
-.ingredient-credit{font-size:.62rem;white-space:nowrap}
+.ingredient-credit{max-width:100%;font-size:.62rem;line-height:1.2;text-align:center;overflow-wrap:anywhere}
 .import-prep-actions{box-shadow:0 3px 9px #50351c18;bottom:.35rem}
 #import-output .import-cook-header{display:flex;gap:0;align-items:center;background:none;border:0;overflow:visible}
 #import-output .import-cook-header .import-dish-photo{border-radius:.55rem;align-self:center;width:78px;min-width:78px;min-height:54px}

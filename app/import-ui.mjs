@@ -69,7 +69,7 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
   const img=add(target,'img');img.src=photo.src;img.alt=photo.alt;img.width=48;img.height=48;img.loading='lazy';
   img.onerror=()=>{target.hidden=true;};
   const credits=add(target,'figcaption');credits.className='ingredient-credit';
-  link(credits,'Photo credit',photo.source);
+  link(credits,'Credit',photo.source);
   if(credits.lastElementChild){credits.lastElementChild.title=photo.credit+(photo.licenseName?' · '+photo.licenseName:'');credits.lastElementChild.setAttribute('aria-label','Photo credit: '+credits.lastElementChild.title);}
  }
  function dishPhoto(parent,r){
