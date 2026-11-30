@@ -19,7 +19,15 @@ jobs:
       - name: Verify home and no-key mode
         run: |
           set -eu
-          curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:3000/ -o /tmp/stir-home
+          ready=0
+          for attempt in $(seq 1 25); do
+            if curl --fail --silent --max-time 2 http://127.0.0.1:3000/ -o /tmp/stir-home; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          test "$ready" -eq 1
           grep -q 'Cook something' /tmp/stir-home
           for asset in round.mjs import-ui.mjs countdown.mjs step-video.mjs; do
             curl --fail --silent --show-error "http://127.0.0.1:3000/$asset" -o /dev/null
