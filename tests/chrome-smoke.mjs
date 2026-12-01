@@ -5,13 +5,13 @@ import {join} from 'node:path';
 import assert from 'node:assert/strict';
 const tmp=await mkdtemp(join(tmpdir(),'stir-smoke-'));
 const origin=process.env.STIR_TEST_ORIGIN??'http://127.0.0.1:3002/';
-const app=spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',['--headless','--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1','--disable-sync','--no-first-run','--remote-debugging-port=0','--user-data-dir='+tmp,origin],{stdio:'ignore'});
+const app=spawn(process.env.STIR_CHROME_EXECUTABLE??'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',[...(process.env.STIR_CHROME_NO_SANDBOX==='1'?['--no-sandbox']:[]),'--headless','--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1','--disable-sync','--no-first-run','--remote-debugging-port=0','--user-data-dir='+tmp,'about:blank'],{stdio:'ignore'});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));let ws,port;
 try{
  for(let i=0;i<80&&!port;i++){try{port=Number((await readFile(join(tmp,'DevToolsActivePort'),'utf8')).split('\n')[0]);}catch{await sleep(125);}}
  assert.ok(port,'isolated Chrome started');
  let target;
- for(let i=0;i<60&&!target;i++){target=(await(await fetch('http://127.0.0.1:'+port+'/json/list')).json()).find(x=>x.url.startsWith(origin));if(!target)await sleep(450);}
+ for(let i=0;i<60&&!target;i++){target=(await(await fetch('http://127.0.0.1:'+port+'/json/list')).json()).find(x=>x.type==='page'&&x.url==='about:blank');if(!target)await sleep(450);}
  ws=new WebSocket(target.webSocketDebuggerUrl);await new Promise((res,rej)=>{ws.onopen=res;ws.onerror=rej;});
  let id=0;const pending=new Map();const errs=[];
  ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id&&pending.has(m.id)){const [res,rej]=pending.get(m.id);pending.delete(m.id);m.error?rej(m.error):res(m.result);}if(m.method==='Runtime.exceptionThrown')errs.push(m.params.exceptionDetails);};
@@ -112,7 +112,7 @@ try{
     speechSynthesis.speak=u=>{window.__speech.push(u.text);queueMicrotask(()=>u.onend?.());};
     speechSynthesis.cancel=()=>{};
  `});
- await cmd('Page.reload',{ignoreCache:true});
+ await cmd('Page.navigate',{url:origin});
  async function js(expression){const r=await cmd('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;}
  const viewport=(width,height=900)=>cmd('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
  async function checkFit(width){
@@ -357,9 +357,32 @@ try{
    if(process.env.STIR_SMOKE_FOLLOW_PLAYER){
     await go('click("#import-voice-toggle")');
     for(let i=0;i<30;i++){if(await go('return $("import-voice-state").textContent==="Listening"'))break;await sleep(100);}
-    await go('window.__voice("next")');await sleep(150);
-    assert.match(await go('return $("import-output").textContent'),/STEP 3 OF 5/);
-    assert.deepEqual(await go('return window.__chapters.at(-1)'),{videoId:'QOUd3lvuhMM',startSeconds:170,endSeconds:222});
+    await sleep(375);
+    const route=[['अगले स्टेप पर चलें',3,170,222],['ಹಿಂದಿನ ಹಂತಕ್ಕೆ ಹೋಗಿ',2,145,170],['తదుపరి దశకు వెళ్దాం',3,170,222],['前のステップに戻ってください',2,145,170],['next',3,170,222]];
+    const seconds=display=>{const [m,s]=display.split(':').map(Number);return m*60+s;};
+    const timerAtSpeech=seconds(await go('return $("import-timer").textContent'));
+    const talk=async text=>{
+     await go('window.__voice('+JSON.stringify(text)+')');
+     for(let i=0;i<40;i++){
+      if(await go('return $("import-voice-state").textContent==="Listening"'))break;
+      await sleep(25);
+     }
+    };
+    for(const [phrase,step,startSeconds,endSeconds] of route){
+     await talk(phrase);
+     assert.match(await go('return $("import-output").textContent'),new RegExp('STEP '+step+' OF 5'));
+     assert.deepEqual(await go('return window.__chapters.at(-1)'),{videoId:'QOUd3lvuhMM',startSeconds,endSeconds});
+     assert.equal(await go('return d.querySelector(".active-step-visual iframe")===window.__videoFrame'),true);
+    }
+    const chapterCount=await go('return window.__chapters.length');
+    for(const phrase of ['もう一度言ってください','次のステップ？','अगले कदम पर मत जाओ']){
+     await talk(phrase);
+     assert.match(await go('return $("import-output").textContent'),/STEP 3 OF 5/);
+     assert.equal(await go('return window.__chapters.length'),chapterCount);
+    }
+    await sleep(1100);
+    const timerAfterSpeech=seconds(await go('return $("import-timer").textContent'));
+    assert.ok(timerAfterSpeech<timerAtSpeech&&timerAfterSpeech>timerAtSpeech-20,'same active timer kept counting down across navigation');
     await go('click("#import-voice-toggle");click(".import-persistent-controls button:first-child")');
    }
    await go('click(".import-persistent-controls button:first-child")');
@@ -388,7 +411,7 @@ try{
    assert.equal(await go('return show("start-import-cook")'),true);
    await go('click("#start-import-cook")');
    assert.equal(await go('return !!d.querySelector(".import-ingredient-checklist")'),true);
-   await cmd('Page.reload',{ignoreCache:true});
+   await cmd('Page.navigate',{url:origin});
    for(let i=0;i<70;i++){if(await go('return $("checks")?.children.length===14'))break;await sleep(100);}
   }
   assert.equal(errs.length,0,JSON.stringify(errs));
@@ -409,7 +432,7 @@ try{
    await viewport(width);
    if(width!==1240){
     await sleep(1600);
-    await cmd('Page.reload',{ignoreCache:true});
+    await cmd('Page.navigate',{url:origin});
     for(let i=0;i<60;i++){if(await go('return $("checks")?.children.length===14'))break;await sleep(70);}
    }
    await clickAt('.recipe-example[data-url*="youtube.com"]');

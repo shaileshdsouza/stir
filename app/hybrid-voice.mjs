@@ -1,8 +1,6 @@
+import {cookNavigation} from './cook-navigation.mjs';
 // Local routing runs before any optional service. Remote intent labels are advice, never commands.
 const commands=new Map(Object.entries({
- 'next':'next','next step':'next','go to the next step':'next','आगे':'next','अगला कदम':'next','ಮುಂದೆ':'next',
- 'previous':'previous step','previous step':'previous step','back':'previous step','go back a step':'previous step','पिछला कदम':'previous step','ಹಿಂದಿನ ಹಂತ':'previous step',
- 'repeat':'repeat','repeat step':'repeat','repeat the step':'repeat','what now':'repeat','दोहराओ':'repeat','ಮತ್ತೆ ಹೇಳಿ':'repeat',
  'start timer':'start timer','start the timer':'start timer','टाइमर शुरू करो':'start timer','ಟೈಮರ್ ಆರಂಭಿಸಿ':'start timer',
  'stop listening':'stop listening','mic off':'stop listening','माइक बंद करो':'stop listening','ಮೈಕ್ ಆಫ್':'stop listening',
  'time left':'time left','how much time is left':'time left','ingredients':'ingredients','list ingredients':'ingredients',
@@ -18,10 +16,12 @@ export function routeHybridTurn(value,{timerOffered=false,reviewed=false}={}){
  const original=normalize(value), text=original.replace(/[!.।]+$/u,'').trim();
  if(!text||text.length>160||instructionLike.test(text))return {kind:'clarify',decision:false};
  if(/^(?:how much time is left|how much time is remaining|how long is left|time left)\?$/u.test(text))return {kind:'local',command:'time left'};
- if(text.endsWith('?')&&(yes.test(text.slice(0,-1))||no.test(text.slice(0,-1))||commands.has(text.slice(0,-1))))return {kind:'clarify',decision:false};
+ if(text.endsWith('?')&&(yes.test(text.slice(0,-1))||no.test(text.slice(0,-1))||commands.has(text.slice(0,-1))||cookNavigation(text.slice(0,-1))))return {kind:'clarify',decision:false};
  if(reviewed)return {kind:'local',command:null};
  if(yes.test(text))return timerOffered?{kind:'local',command:'confirm timer'}:{kind:'clarify',decision:false};
  if(no.test(text))return timerOffered?{kind:'local',command:'no'}:{kind:'clarify',decision:false};
+ const navigation=cookNavigation(text);
+ if(navigation)return {kind:'local',command:navigation};
  if(commands.has(text))return {kind:'local',command:commands.get(text)};
  if(/^(?:do|does|did|can|could|should|would|is|are|was|were|when|what|why|how)\b/u.test(text)&&(original.endsWith('?')||/^(?:do|does|should|are|is) (?:the|these|this|it|i|we)\b.*\b(?:eggs?|sauce|tomato\w*|cook(?:ed|ing)?|simmer|heat|add|put|dough|boil)\b/u.test(text)))return {kind:'question'};
  if(ambiguity.test(text))return {kind:'clarify',decision:true};

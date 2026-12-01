@@ -1,3 +1,4 @@
+import {cookNavigation} from './cook-navigation.mjs';
 import {inspectImportedRecipe} from './clip-inspection.mjs';
 import {knownIngredientPhoto} from './ingredient-match.mjs';
 import {countdown,createCountdownDeadline} from './countdown.mjs';
@@ -378,11 +379,12 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
  function command(raw,{locale}={}){
   if(!session.recipe||!session.started||session.done)return null;
   const utterance=String(raw).trim(),t=utterance.toLowerCase().replace(/[.!?]+$/,''),r=session.recipe;
+  const navigation=cookNavigation(utterance);
   const confirm=!utterance.endsWith('?')&&/^(?:confirm timer|yes|yeah|yep|ready|i(?:’|'| a)m ready|go ahead|yes[, ]+(?:i(?:’|'| a)m ready|go ahead)|हाँ|हां|तैयार|ಹೌದು|ಸಿದ್ಧ)$/iu.test(t);
   if(confirm&&!pendingTimer())return null;
   if(pendingTimer()&&/^(?:no|not yet|wait|hold off|no thanks|नहीं|ಇಲ್ಲ)$/iu.test(t)){session.timerOffer=null;return 'Okay, I’ll leave the timer off for now.';}
-  if(/^(next|next step|आगे|अगला कदम|ಮುಂದೆ)$/.test(t)){if(session.index<r.steps.length-1){session.timerOffer=null;session.index++;showRecipe(r);}else return 'This is the last step. Select Finish cook when you are done.';}
-  else if(/^(previous|previous step|back)$/.test(t)){if(session.index>0){session.timerOffer=null;session.index--;showRecipe(r);}else return 'This is the first step.';}
+  if(navigation==='next'){if(session.index<r.steps.length-1){session.timerOffer=null;session.index++;showRecipe(r);}else return 'This is the last step. Select Finish cook when you are done.';}
+  else if(navigation==='previous step'){if(session.index>0){session.timerOffer=null;session.index--;showRecipe(r);}else return 'This is the first step.';}
   else if(/\b(?:time|minutes|seconds|long).*(?:left|remaining)\b|^time left$/.test(t)){return projection()?.spoken??'No timer is running.';}
   else if(confirm||/^(timer|start (?:the )?timer|set (?:the )?timer)$/.test(t)){
    if(session.timer)return 'A timer is already running; it has not been restarted.';
@@ -398,7 +400,7 @@ export function createImportUI({speak,onImported,onStarted,onClear,onTimer,onSte
    if(playStep){playStep();return 'The source video is beside this step. If it does not start, use its Play control.';}
    return 'There is no playable source video for this step.';
   }
-  else if(!/^(repeat|what now|दोहराओ|ಮತ್ತೆ ಹೇಳಿ)$/.test(t))return null;
+  else if(navigation!=='repeat')return null;
   const step=r.steps[session.index];const parts=[step.title,step.text];
   if(step.tip&&!session.heardTips.has(session.index)){session.heardTips.add(session.index);parts.push('Kitchen tip: '+step.tip);}
   if(step.seconds&&!session.timer){
