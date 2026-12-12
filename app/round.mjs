@@ -45,8 +45,17 @@ const languageForTurn=t=>voiceSetting()==='auto'?chooseTurnLanguage(t,browserLan
 const timerSounds=createTimerAudio();
 document.addEventListener('pointerdown',()=>timerSounds.arm(),{once:true,capture:true});
 document.addEventListener('keydown',()=>timerSounds.arm(),{once:true,capture:true});
+function announceTimer(line,locale=voiceLanguage()){
+ // Never start a session for an alarm. Keep the immediate local signal
+ // even if the Live socket drops or its reply has no playable audio.
+ if(!live?.active){timerSounds.play(locale);return;}
+ timerSounds.play(); // Chime only, so a prepared voice cannot overlap Live.
+ if(!live.ready||live.textOnly||live.phase!=='listening'||live.turnBusy||
+    live.sources.size||localSpeaking||live.localAnnouncement)return;
+ live.cueSetup(line,'timer expiry',{language:languages[locale]});
+}
 const imports=createImportUI({
- speak:(line,alert)=>{if(alert?.timer)timerSounds.play(alert.locale??voiceLanguage());else narrateImportedCue(line);},
+ speak:(line,alert)=>{if(alert?.timer)announceTimer(line,alert.locale);else narrateImportedCue(line);},
  onEnded:()=>{clearHybridTurn();if(live?.active)live.close('Cook complete. Microphone off.');if(browser.active)browser.stop('Cook complete. Microphone off.');paint();},
  onStep:title=>{set('strip-step',title);if(hybridTurn&&!isCurrentHybridTurn(hybridTurn))clearHybridTurn();},
  onTimer:(time,dry)=>{set('strip-timer',time?(dry?'Dry run · ':'')+time.display:'No active timers');},
@@ -662,8 +671,9 @@ function paintTimers(now){
    for(const a of state.alerts){
     const id=a.id+':'+a.end;if(announcedTimers.has(id))continue;
     announcedTimers.add(id);
-    timerSounds.play(a.locale??voiceLanguage());
-    trace.record({route:'local alert',reply:(a.dry?'Simulated ':'')+a.id+' timer finished. '+a.check,purpose:'Timer expiry: local cue and visible check',status:'complete'});
+    const line=a.dry?'Dry run: '+a.id+' timer finished.':a.id+' timer finished. '+a.check;
+    announceTimer(line,a.locale);
+    trace.record({route:'local alert',reply:line,purpose:'Timer expiry: local cue and visible check',status:'complete'});
    }
  }
 }
