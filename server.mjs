@@ -66,8 +66,9 @@ const server=createServer(async(req,res)=>{
       const asset=await demoAsset(path);
       if(!asset)return out(res,404,{error:'Not found.'});
       const [mime,body]=asset;
-      res.setHeader('Permissions-Policy','microphone=(), camera=(), geolocation=()');
-      res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'");
+      const teaching=path==='/stir/teach'||path==='/stir/teach/';
+      res.setHeader('Permissions-Policy',teaching?'microphone=(self), camera=(), geolocation=()':'microphone=(), camera=(), geolocation=()');
+      res.setHeader('Content-Security-Policy',teaching?"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; media-src blob:; font-src data:; connect-src 'none'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'":"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'");
       res.writeHead(200,{'Content-Type':mime+(typeof body==='string'?'; charset=utf-8':''),'Content-Length':Buffer.byteLength(body),'Cache-Control':'no-cache'});
       res.end(req.method==='HEAD'?undefined:body);
       return;

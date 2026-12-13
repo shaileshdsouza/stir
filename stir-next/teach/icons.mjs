@@ -1,0 +1,26 @@
+const lines={
+ globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-5.5 4.5-5.5 13.5 0 18M12 3c5.5 4.5 5.5 13.5 0 18"/>',
+ more:'<circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="19" cy="12" r="1" fill="currentColor"/>',
+ sound:'<path d="M3 9v6h4l5 4V5L7 9zm13 0c2 2 2 4 0 6m3-9c4 4 4 8 0 12"/>',
+ photo:'<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="15.5" cy="9" r="1.4"/><path d="m3 16 5-5 7 7m-2-2 4-3 4 4"/>',
+ video:'<rect x="2" y="5" width="13" height="14" rx="3"/><path d="M15 10l7-4v12l-7-4"/>',
+ keyboard:'<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8"/>',
+ lock:'<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/>',
+ arrow:'<path d="M4 12h16m-7-7 7 7-7 7"/>',back:'<path d="M20 12H4m7 7-7-7 7-7"/>',send:'<path d="M12 20V4m-7 7 7-7 7 7"/>',
+ check:'<path d="m5 12 4 4L19 6"/>',x:'<path d="m6 6 12 12M6 18 18 6"/>',
+ user:'<circle cx="12" cy="7" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/>',
+ reset:'<path d="M3 4v6h6M3 10a9 9 0 1 1 2.3 8"/>',
+ timer:'<circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 4V2m0 8v4l3 2m3-8 2-2"/>',
+ share:'<path d="M6 13H4v8h16v-8h-2M12 3v12m-5-7 5-5 5 5"/>',
+ wave:'<path d="M3 10v4m4-7v10M12 3v18m5-15v12m4-9v6"/>',
+ mic:'<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v4"/>',
+ pen:'<path d="M4 20l5-1L21 7l-4-4L5 15Zm10-14 4 4"/>',
+ note:'<path d="M3 19v-14a2 2 0 0 1 2-2h14v18H5a2 2 0 0 1 0-4h14M8 8h7m-7 4h5"/>',
+ plate:'<path d="M2 18h20M4 15a8 8 0 0 1 16 0H4Zm8-8V4M10 4h4"/>',
+ chat:'<path d="M21 14a4 4 0 0 1-4 4H9l-6 4V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4Z"/>',
+ bulb:'<path d="M9 21h6m-6-4c0-4-4-3-4-8a7 7 0 1 1 14 0c0 5-4 4-4 8Z"/>',
+ info:'<circle cx="12" cy="12" r="9"/><path d="M12 16v-4h-1m1-4h.1"/>',
+ stop:'<rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/>',
+ list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.1M3 12h.1M3 18h.1"/>'
+};
+export const icon=n=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">'+lines[n]+'</svg>';

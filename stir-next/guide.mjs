@@ -1819,7 +1819,7 @@ function render(top=true,save=true){
  log('NAVIGATION','none',stamp?.asr?Math.round(performance.now()-stamp.heard):null);mic();tick();if(top)$('cookView').scrollTo(0,0);
  if(home){
  page.innerHTML=`${resumePanel()}<section hidden id="menuChoices"><h2>What shall we cook?</h2><div class="row wrap">${btn('sample','1 · Shakshuka','primary')} ${btn('guac','2 · Guacamole')}</div><p class="fine">Say the dish name or tap to choose.</p></section>
- <section class="findBar"><h1>What’s cooking?</h1><button class="wide" data-a="findDish">${glyph('search')}<span>Find a recipe</span>${glyph('arrow')}</button></section>
+ <section class="findBar"><h1>What’s cooking?</h1><button class="wide" data-a="findDish">${glyph('search')}<span>Find a recipe</span>${glyph('arrow')}</button><a class="teach33" href="/teach"><svg width="26" height="24" viewBox="0 0 26 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" aria-hidden="true"><path d="M3 10v4m5-8v12m5-16v20m5-15v10m5-7v4"/></svg><span>Teach a recipe<small>Talk Stir through your dosa</small></span>${glyph('arrow')}</a></section>
  <div class="grid">
  <section class="kitchen29"><h2>Try a guided recipe</h2><div class="picks">
  <button class="hero" data-a="sample"><span><strong>${s?.recipe.sample?'New Shakshuka':'Shakshuka'}</strong><small>30 min · 5 steps</small></span>${glyph('arrow')}</button>

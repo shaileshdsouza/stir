@@ -977,3 +977,7 @@ dialog:has(#largeFood) .close{position:sticky;top:0;z-index:2;margin:0 0 0 10px;
  #largeFood .zoomFood{grid-column:1;grid-row:1/5}
  #largeFood h2,#largeFood .fine{margin:0;text-align:left}
 }
+
+.teach33{display:flex;align-items:center;gap:14px;text-decoration:none;color:var(--green);border:1px solid var(--line);background:var(--surface);border-radius:17px;padding:13px 18px;margin-top:12px;font-weight:700;transition:transform .2s,border-color .2s}
+.teach33 span{flex:1}.teach33 small{display:block;font-weight:400;font-size:.9rem;color:var(--muted)}
+.teach33:hover,.teach33:focus-visible{border-color:var(--green);transform:translateY(-2px)}.teach33:active{transform:scale(.99)}
