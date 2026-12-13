@@ -1,0 +1,12 @@
+{
+  "dependencies": {
+    "@sparticuz/chromium": "^143.0.4",
+    "playwright-core": "^1.57.0"
+  },
+  "name": "stir-build-32-checks",
+  "private": true,
+  "scripts": {
+    "test": "node --test discovery28.test.mjs discovery27.test.mjs build25.test.mjs regression.test.mjs quantity21.test.mjs live21.test.mjs rejoin22.test.mjs && node bring21check.mjs && node explore21check.mjs && node uicheck.mjs && node voicecheck.mjs && node runcheck.mjs && node build21check.mjs && node typed-observations.mjs && node kitchen21check.mjs && node ui21check.mjs && node cook22check.mjs && node viewer26check.mjs && node focus29check.mjs && node motion31check.mjs && node ingredient32check.mjs",
+    "observe": "node typed-observations.mjs"
+  }
+}

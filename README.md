@@ -2,6 +2,12 @@
 
 Stir is a hands-free cooking prototype. Bring a supported recipe or YouTube link, check the ingredients, then follow one cooking step at a time. The recipe, timer and creator source are available even with voice off.
 
+## Try Stir
+
+[Open the live cooking guide](https://stir-next-pwa-d1211.sd-labs.workers.dev/?voice=live&build=32) for voice, recipe search and guided cooking. Choose Shakshuka, check the ingredients and tap Start cooking. Tap the oil on the onion step to see the amount and picture. Use Talk to Stir to ask a question. Microphone access is optional. Live voice uses Gemini, sends audio and recipe context to the service, and depends on available quota.
+
+The [new client and tests](stir-next/) also include a keyless preview. After starting Docker, open [the new guide](http://localhost:3000/stir/) or choose **Test tools → Try the new Stir cooking guide**. It supports the sample recipe, pasted instructions, timers, typed controls and simulated voice requests. The preview leaves the microphone off.
+
 ## Run the judge build (Docker)
 
 No API key, `.env`, account or npm install is required.

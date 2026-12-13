@@ -1,0 +1,31 @@
+{
+  "id": "/",
+  "name": "Stir Next",
+  "short_name": "Stir Next",
+  "description": "Cook along with voice-guided recipes.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#090709",
+  "theme_color": "#090709",
+  "icons": [
+    {
+      "src": "/stir-next-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/stir-next-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/stir-next-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

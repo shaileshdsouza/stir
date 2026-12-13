@@ -1,3 +1,4 @@
+import {demoAsset} from './stir-next/local-demo.mjs';
 import {examples as curatedExamples,video as curatedVideo} from './cloudflare-examples.mjs';
 import {classifyRecipeSource} from './app/import-model.mjs';
 import {importPublicSource} from './recipe-source.mjs';
@@ -61,6 +62,16 @@ const server=createServer(async(req,res)=>{
   let path;
   try { path=new URL(req.url,'http://stir.local').pathname; } catch {return out(res,400,{error:'Invalid request.'});}
   try {
+    if((req.method==='GET'||req.method==='HEAD')&&(path==='/stir'||path.startsWith('/stir/'))){
+      const asset=await demoAsset(path);
+      if(!asset)return out(res,404,{error:'Not found.'});
+      const [mime,body]=asset;
+      res.setHeader('Permissions-Policy','microphone=(), camera=(), geolocation=()');
+      res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'");
+      res.writeHead(200,{'Content-Type':mime+(typeof body==='string'?'; charset=utf-8':''),'Content-Length':Buffer.byteLength(body),'Cache-Control':'no-cache'});
+      res.end(req.method==='HEAD'?undefined:body);
+      return;
+    }
     if(path==='/api/status' && req.method==='GET'){
       const local=modelValid&&localHost.test(req.headers.host??'');
       const profiles={free:local&&configured(freeKey),paid:false};
@@ -135,7 +146,8 @@ const server=createServer(async(req,res)=>{
     }
     if((req.method==='GET'||req.method==='HEAD')&&Object.hasOwn(paths,path)){
       const file=paths[path];
-      const content=await readFile(fileURLToPath(new URL('./app/'+file,import.meta.url)));
+      let content=await readFile(fileURLToPath(new URL('./app/'+file,import.meta.url)));
+      if(file==='index.html')content=Buffer.from(content.toString().replace('<div id="test-content">','<p><a href="/stir/">Try the new Stir cooking guide</a></p><div id="test-content">'));
       res.writeHead(200,{'Content-Type':types[file.split('.').at(-1)],'Content-Length':content.length,'Cache-Control':'no-cache'});
       res.end(req.method==='HEAD'?undefined:content);
       return;

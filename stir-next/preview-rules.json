@@ -1,0 +1,46 @@
+[
+  [
+    "function startDirect(){",
+    "{{voiceDemo}}\nfunction startDirect(){"
+  ],
+  [
+    "function announceExpiry(expired){",
+    "function announceExpiry(expired){if(previewJob)finishPreview();"
+  ],
+  [
+    "if(a==='theme')",
+    "if(a==='mic')return previewJob?finishPreview():voiceExamples();\n if(a==='previewVoice')return previewRequest(i);\n if(['direct','options','session','video','guac','watch','findDish'].includes(a)){\n  if(a==='findDish')return modal('<h2>Offline recipes</h2><p>Select the built-in dish or paste a recipe. Web search needs the hosted version.</p>'+btn('sample','Shakshuka','primary wide')+btn('paste','Paste instructions','wide'));\n  return modal('<h2>Offline preview</h2><p>Live voice, online recipes and video need the hosted version. Try Shakshuka and tap the keyboard to ask “How many eggs do I need?” or “Start a five minute timer” during a step.</p>'+btn('close','Back to Stir','primary wide'))\n }\n if(a==='theme')"
+  ],
+  [
+    "if(a==='theme')",
+    "if(sheet.open&&a==='sample')sheet.close();\n if(a==='theme')"
+  ],
+  [
+    "importer.bindHome();return",
+    "importer.bindHome();$('import').onsubmit=e=>{e.preventDefault();$('error').textContent='Paste the instructions below to try a recipe offline.'};return"
+  ],
+  [
+    "function ask(question,onlyProposal=null,repair=false){",
+    "function ask(question,onlyProposal=null,repair=false){\n return reply('This question needs the online version. You can still check amounts, use timers and change steps offline.');\n"
+  ],
+  [
+    "<a class=\"fine\" href=\"/index.html\">Classic guide</a>",
+    ""
+  ],
+  [
+    ">3 steps</small>",
+    ">Online recipe</small>"
+  ],
+  [
+    "if(a==='theme')",
+    "if(['askPortions','reviewPortions'].includes(a))return;\n if(a==='theme')"
+  ],
+  [
+    "function requestReview(){",
+    "function requestReview(){return;"
+  ],
+  [
+    "btn('reviewPortions','Ask Gemini to review','wide')+",
+    ""
+  ]
+]

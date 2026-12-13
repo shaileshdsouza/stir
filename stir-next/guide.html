@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+  <meta name="theme-color" content="#0c0b0d">
+  <link rel="manifest" href="/stir-next.webmanifest">
+  <link rel="apple-touch-icon" href="/stir-next-192.png">
+  <title>Stir · Cook out loud</title>
+  <link rel="stylesheet" href="/guide.css">
+</head>
+<body>
+  <div id="cookView">
+    <header>
+      <button data-a="home" class="brand" aria-label="Stir home">stir<span>.</span></button>
+      <div class="grow"></div>
+      <button data-a="book" class="flat" aria-haspopup="dialog">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4Z"/></svg>
+        Saved
+      </button>
+      <button data-a="size" class="flat square" aria-label="Toggle larger text">Aa</button>
+      <button data-a="settings" class="flat square" aria-label="Settings" aria-haspopup="dialog">
+        <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="3.5" d="M5 12h.1m6.9 0h.1m6.9 0h.1"/></svg>
+      </button>
+    </header>
+    <main id="page"></main>
+  </div>
+  <footer>
+    <div id="clocks" aria-label="Cooking timers" role="group"></div>
+    <div id="actions"></div>
+    <div class="diagnose">
+      <span id="latency"></span>
+      <button hidden data-a="silence" id="quiet">Stop audio</button>
+      <button hidden data-a="pauseVoice" id="pauseVoice" aria-label="Quiet coaching, keep microphone on">Quiet</button>
+      <button hidden data-a="resume-coaching" id="resumeVoice">Resume</button>
+      <button hidden id="mode" data-a="end">Hybrid · End</button>
+    </div>
+    <section class="dock" aria-label="Ask Stir">
+      <button id="mic" data-a="mic" aria-pressed="false">Talk to Stir</button>
+      <div class="grow">
+        <div id="reply" role="status"></div>
+        <div id="heard"></div>
+      </div>
+      <button data-a="type" aria-label="Type a question or command" aria-controls="type">
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M6 10h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M6 13h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M9 16h6"/></svg>
+        Type
+      </button>
+    </section>
+    <p class="disclosure">Google Gemini processes live mic audio, questions and recipe context. Mute stops mic input.</p>
+    <div id="timerDecision" role="group" aria-label="Finish step early" hidden></div>
+    <div id="recovery" hidden></div>
+    <form id="type" hidden>
+      <input aria-label="Command" id="cmd" autocomplete="off" placeholder="Ask about this recipe" enterkeyhint="send">
+      <button>Ask</button>
+    </form>
+  </footer>
+  <div hidden>
+    <div class="testRow">
+      <label id="testNotice" hidden><input type="checkbox" id="transcripts"> Share command &amp; reply text with test team</label>
+      <button data-a="session" id="trace">Session details</button>
+    </div>
+    <div id="notice">
+      <span id="voiceInfo">Browser speech may run online. Gemini receives questions and recipe context.</span>
+    </div>
+  </div>
+  <dialog id="sheet">
+    <button class="close" data-a="close" aria-label="Close">×</button>
+    <article></article>
+  </dialog>
+  <script type="module" src="/guide.mjs"></script>
+</body>
+</html>

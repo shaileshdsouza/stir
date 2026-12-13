@@ -1,0 +1,979 @@
+/* The reading pane scrolls independently of timers and navigation. */
+:root {
+  color-scheme: dark;
+  --ink: #0c0b0d;
+  --surface: #211f22;
+  --raised: #302d30;
+  --text: #fffaf4;
+  --muted: #c4bebb;
+  --line: #373338;
+  --gold: #ffc683;
+  --green: #a8dfbc;
+  --edge: clamp(16px, 4vw, 40px);
+  --measure: 1120px;
+  background: var(--ink);
+  color: var(--text);
+  font: 100%/1.43 "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+}
+* { box-sizing: border-box }
+[hidden], p:empty { display: none !important }
+body {
+  height: 100vh; height: 100dvh;
+  margin: 0;
+  display: grid;
+  grid-template-rows: minmax(0,1fr) auto;
+  grid-template-columns: minmax(0,1fr);
+  overflow-wrap: anywhere;
+}
+#cookView, footer {
+  padding-inline: max(var(--edge),env(safe-area-inset-left)) max(var(--edge),env(safe-area-inset-right));
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 10px;
+  scrollbar-width: thin;
+  scrollbar-color: #686368 var(--ink);
+}
+#cookView { padding-top: env(safe-area-inset-top) }
+header, main { max-width: var(--measure); margin-inline: auto }
+main { padding-bottom: 24px }
+h1,h2,h3,p { margin: 0 }
+h1,h2,h3 { line-height: 1.1; letter-spacing: -.045em; text-wrap: balance }
+h1 { font-size: clamp(2rem, 3.5vw, 3.2rem) }
+h2 { font-size: 1.55rem }
+h3 { font-size: 1.14rem; letter-spacing: -.025em }
+p { line-height: 1.46 }
+.eyebrow { font-weight: 700; text-transform: uppercase; font-size: .75rem; letter-spacing: .115em }
+small, .fine, .quiet, #heard { font-size: .9rem; color: var(--muted) }
+.gold, a, summary { color: var(--gold) }
+a { text-underline-offset: .18em }
+.grid a { display: inline-block; padding-block:12px }
+.warning, #swapError, #timeErr, #error { color: #ffc4a9 }
+button,input,select,textarea {
+  min-width: 0; max-width: 100%; min-height: 48px;
+  font: inherit; color: inherit; background: var(--surface);
+  border: none; border-radius: 15px; padding: 11px 15px;
+}
+button,summary,select { cursor: pointer }
+button {
+  font-weight: 700; line-height: 1.2;
+  transition: background-color .15s;
+  -webkit-tap-highlight-color: transparent;
+  overflow-wrap: anywhere;
+}
+
+button:disabled { opacity: .55; cursor: default }
+button:focus-visible, summary:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, a:focus-visible {
+  outline: 3px solid #ffdaad; outline-offset: 2px;
+}
+.primary:focus-visible, .manualStart:focus-visible { outline-color: white; box-shadow: 0 0 0 2px #110f11 }
+button svg { fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round; flex:none }
+input,select,textarea { background: #110f11; border: 1px solid #80777a; width: 100%; font-weight: 400; font-size: max(16px,1rem) }
+textarea { display: block; min-height: 98px; resize: vertical }
+textarea::placeholder, input::placeholder { color: #bab2b5 }
+input[type=checkbox] { vertical-align: middle; width: 24px; height: 24px; min-height: 0; margin: 0 6px 2px 0; accent-color: var(--gold) }
+label { display: block; font-size: .94rem; font-weight: 700 }
+label :is(textarea,input:not([type=checkbox])) { margin-top: 7px }
+summary { min-height: 48px; padding-block: 12px }
+.grow { flex: 1; min-width: 0 }
+.flat { background: transparent; padding: 8px }
+.square { width: 48px; flex: none; border-radius: 50%; padding: 0 }
+.primary, .manualStart, .prepAction [data-a=resolve] { background: var(--gold); color: #22170e; font-size: 1.04rem; letter-spacing: -.018em; min-height: 54px }
+.wide { width: 100% }
+.row,.between,header,form,.clock,.diagnose,.dock { display: flex; gap: 10px; align-items: center }
+.between { justify-content: space-between }
+.wrap,.between,.updates>div,.outcomes { flex-wrap: wrap }
+header { padding-block: 8px; gap: 4px }
+header button { font-size: .94rem; display: inline-flex; align-items: center; justify-content: center; gap: 6px }
+.brand {
+  font: italic 700 42px/1 "Fraunces", Georgia, serif;
+  letter-spacing: -.08em;
+  padding: 0 8px 5px 0; background: none; gap: 0;
+}
+.brand span { color: var(--gold) }
+
+/* A dish photo sets the context before the checklist. */
+.hero,.picture {
+  text-shadow: 0 1px 10px #09070899;
+  position: relative; isolation: isolate; overflow: hidden;
+  border-radius: 25px; padding: clamp(20px,4.2vw,48px);
+  display: flex; align-items: end;
+  background: url(/kitchen.webp) 74% 48% / cover;
+  min-height: clamp(300px,41dvh,440px);
+}
+.hero::before,.picture::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(90deg,#0c0b0df7 0%,#0c0b0dad 34%,#0c0b0d00 77%),linear-gradient(0deg,#0c0b0d8c,transparent 55%);
+}
+.hero h1 { font-size: clamp(2.6rem,6vw,4.5rem); letter-spacing: -.065em; margin-block: 8px 4px }
+.hero p,.picture { color: #f3eee8 }
+.manualStart { margin-top: 20px; min-width: 212px }
+.picture { min-height: clamp(216px,31dvh,340px); padding: 24px }
+.picture .eyebrow,.hero .eyebrow {
+  display: inline-block; color: #fff7ee; background: #0c0b0dde;
+  border-radius: 8px; padding: 4px 8px;
+}
+.picture h1 { margin: 9px 0 5px }
+.picture::before { background: linear-gradient(0deg,#0c0b0dfd,#0c0b0dbd 37%,transparent 83%) }
+.guac { background-image: url(/guac.webp) }
+.other { background: linear-gradient(145deg,#67412a,#231918); min-height: 160px }
+.dishCover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2 }
+.grid,.prep,.cook { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 32px }
+.grid { margin-top: 24px }
+.grid section { border-top: 1px solid var(--line); padding-top: 18px }
+.grid h2, .pad h3 { margin-bottom: 10px }
+#import { margin: 7px 0 8px; align-items: stretch }
+#import input { flex: 1 }
+#import button { flex: none; font-size: .96rem; min-height: 48px; background: var(--raised); color: var(--text) }
+.tile { width: 100%; display: flex; align-items: center; gap: 15px; padding: 10px; text-align: left }
+.tile img { width: 68px; height: 68px; border-radius: 12px; object-fit: cover }
+.tile small { display: block; font-weight: 400; margin-top: 6px }
+.resume,#menuChoices {
+  padding: 18px; background: var(--surface); border-radius: 20px; margin-bottom: 16px;
+}
+#menuChoices>*+* { margin-top: 14px }
+main>.between.resume { gap: 12px; margin-bottom: 16px; overflow-wrap: anywhere }
+.resume button,.sessionControls button { min-height: 44px; padding: 9px 12px; font-size: .92rem }
+.sessionControls { justify-content: flex-end }
+main>.sessionControls { margin-bottom: 10px }
+.resume button:not(.primary) { background: var(--raised) }
+@media (max-width: 350px) {
+  main>.between.resume { padding: 12px; gap: 8px }
+  .resume .row { width: 100%; gap: 6px }
+  .resume button { flex-grow: 1; padding-inline: 8px }
+}
+
+/* Ingredient checklist */
+.sticky { align-self: start }
+.pad { padding-block: 18px }
+.pad .between { margin-bottom: 14px }
+.pad .between h3 { margin: 0 }
+.pad p { color: var(--muted); margin: 4px 0 10px }
+[data-a=plus],[data-a=minus] { width: 48px; font-size: 1.2rem; padding: 6px }
+#portions { min-width: 48px; text-align: center; font-variant-numeric: tabular-nums }
+.prep section .between { gap: 6px 12px }
+.prep section [role=status] { color: var(--muted); font-weight: 400; font-size: .9rem }
+.prep section .fine { margin-top: 7px }
+[data-a=rest] { margin: 14px 0 }
+.item { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); font-weight: 600 }
+.item img,.dot { width: 48px; height: 48px; object-fit: contain; flex: none }
+.dot { display: grid; place-items: center; color: var(--muted); background: var(--surface); border-radius: 14px; font-size: 1.4rem }
+.item .pantry { background: url(/ingredients/pantry.webp) no-repeat; background-size: 400% 400% }
+.item small,.offers small { display: block; font-weight: 400; margin-top: 4px }
+.item button { flex: none; font-size: .94rem }
+.stock { padding-inline: 12px }
+.stock.checked { background: #193529; color: var(--green) }
+.stock.absent, .warning { color: #ffc6a7 }
+.stock.absent { background: #532d21 }
+.checkItem {
+  position: relative; width: 45px; min-height: 48px; padding: 0;
+  display: grid; place-items: center; background: transparent; color: var(--green)
+}
+.checkItem::before { content:""; width: 25px; height: 25px; border: 1.5px solid #a9a4a8; border-radius:9px; position:absolute; z-index:0 }
+.checkItem[aria-pressed=true] { background: #143729 }
+.checkItem[aria-pressed=true]::before { border-color: var(--green) }
+.photoInfo { position: relative; display: inline-flex; flex:none }
+.item .photoInfo button { position: absolute; right: -6px; bottom: -7px; width: 28px; min-height:28px; padding: 0; border: 2px solid var(--ink); background: var(--raised); border-radius: 50%; font: italic bold 16px Georgia,serif }
+.item .photoInfo button::before {
+  content:""; position:absolute; right:-1px; bottom:-1px; width:48px; height:48px;
+}
+.offers { display: grid; gap: 8px; padding: 8px 0 14px }
+.suggestion { text-align: left; color: #ffd9ae; background: #302720 }
+.suggestion small { color: var(--text) }
+
+/* Cooking */
+.cook { grid-template-columns: minmax(0,1.55fr) minmax(0,1fr); margin-top: 24px }
+.cook>*,.prep>* { min-width: 0 }
+main>.between { gap: 0 10px; margin-bottom: 6px }
+main>.between [data-a=home] { font-size: .91rem }
+.stages { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: 1fr 1.7fr 1fr; gap: 8px }
+.stages li { min-width: 0; color: var(--muted); font-size: .86rem; font-weight: 700 }
+.stages [aria-current] { color: var(--gold) }
+.stages .complete { color: var(--green) }
+.meter { display: flex; gap: 5px; margin-top: 6px; overflow: hidden }
+.meter i { display: block; height: 4px; border-radius: 4px; background: #524c51; flex:1 }
+.meter i.on { background: var(--gold) }
+.complete .meter i { background: var(--green) }
+.currentStage, .cook aside .eyebrow { font-size: .82rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted) }
+.currentStage { margin-bottom: 14px }
+.step h1 { font-size: clamp(2.15rem,3.4vw,3rem); margin-bottom: 16px }
+.step p { font-size: clamp(1.32rem,1.8vw,1.55rem); letter-spacing: -.025em; line-height: 1.42 }
+.cue { border-left: 2px solid #c8b5a2; padding-left: 15px; color: #ded6cf; margin-block: 18px }
+.updates { margin-block: 16px }
+.updates small { display: block; margin-bottom: 8px }
+.updates>div, .outcomes { display: flex; gap: 8px }
+.updates button, .outcomes button { background: #222c27; color: #cdedd7; font-size: .94rem; padding-inline: 12px }
+.outcomes button[aria-pressed=true] { background: var(--green); color: #12261c }
+.step>.row,.updates>div { gap: 8px }
+.step>.row>button { font-size: .95rem; padding-inline: 12px }
+.step [data-a=timer], .watchStep { color: var(--gold); background: #302720 }
+.cook section>.fine { margin-top: 22px }
+.cook aside { align-self: start; padding-left: 22px; border-left: 1px solid var(--line) }
+.cook aside .eyebrow { margin-bottom: 12px }
+.cook aside .fine { margin-top: 10px }
+.stepFoods { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(138px,100%),1fr)); gap: 18px 12px; padding-block: 8px 18px }
+.stepFoods .item { padding: 0; flex-direction: column; text-align: center; border: 0; gap: 8px }
+.stepFoods .item img,.stepFoods .dot { width: clamp(82px,7vw,104px); height: clamp(82px,7vw,104px) }
+#timerGuard { margin-top: 16px; color: var(--gold) }
+#timerGuard button { margin: 4px }
+.simple { margin-inline: auto; max-width: 620px }
+.simple h2 { margin-top: 22px }
+.simple label { margin-top: 14px }
+.outcomes { margin-block: 14px 6px }
+
+/* The action shelf is a grid row, never an overlay. Long answers scroll in place. */
+footer {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  padding-bottom: max(10px,env(safe-area-inset-bottom));
+  max-height: 70vh; max-height: 70dvh;
+  display: grid; grid-template-columns: minmax(0,1fr); grid-auto-rows: max-content; gap: 6px;
+}
+footer>* { width: 100%; min-width: 0; max-width: 680px; margin-inline: auto }
+#clocks:empty, #actions:empty, #recovery:empty, #reply:empty, #heard:empty,
+.dock>.grow:has(#reply:empty):has(#heard:empty),
+.dock>.grow:has(#reply[hidden]):has(#heard:empty),
+.diagnose:has(#latency:empty):has(#mode[hidden]):has(#quiet[hidden]):has(#pauseVoice[hidden]):has(#resumeVoice[hidden]) { display:none }
+#actions { display: grid; grid-template-columns: minmax(0,1fr); gap: 4px; align-items: stretch }
+#actions [data-a=skip] { background: transparent; color: var(--muted) }
+#actions [data-a=resolve]:only-child { background: var(--gold); color: #22170e }
+.nav { display: grid; grid-template-columns: auto auto minmax(0,1fr); gap: 9px; align-items: stretch }
+.nav button { min-height: 52px }
+.nav [data-a=repeat] { font-weight: 400 }
+#clocks {
+  display: grid; grid-template-columns: minmax(0,1fr); gap: 5px;
+  max-height: max(138px,25dvh); overflow-y: auto; overscroll-behavior: contain;
+}
+.clock { padding: 4px 6px 4px 14px; gap: 6px; background: #2d2927; border-radius: 15px }
+.clock .grow { line-height: 1.15 }
+.clock strong { font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing:-.02em; font-size: 1.2rem }
+.clock small { color: #f5d8b6; font-size: .86rem }
+.clock button { min-height: 48px; font-size: .92rem; background: #4a3c30; padding: 8px 12px }
+.clock.expired { background: #68361e }
+.clock.expired button { background: #472315 }
+.clock.expired strong { font-size: 1rem }
+.clock.expired [data-a^="done:"] { background: var(--gold); color: #22170e }
+.moreTimers { width: 100%; color: var(--gold) }
+.diagnose { gap: 6px; font-size: .87rem; color: var(--muted); font-variant-numeric: tabular-nums }
+.diagnose button { font-size: .88rem; padding: 8px; color: var(--text) }
+#resumeVoice { color: var(--green) }
+#latency { flex: 1; min-width:0; line-height: 1.22 }
+.dock { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 5px; align-items: center }
+.dock .grow { grid-column: 1/-1; grid-row: 1; background: #1b191c; border-radius: 14px; padding: 9px 14px }
+#reply { max-height: clamp(3.9rem,14dvh,9rem); line-height: 1.4; overflow: auto; overscroll-behavior: contain; scrollbar-color:#82797c transparent; scrollbar-width: thin }
+#heard { line-height: 1.4; max-height: 2.8em; overflow: auto; color: var(--muted); font-size: .86rem }
+#reply:not(:empty)+#heard:not(:empty) { margin-top: 5px }
+.dock button { display: inline-flex; align-items: center; gap: 8px; padding: 8px 10px; background: transparent }
+.dock button[data-a=type] { font-weight: 400 }
+#mic { justify-self: start; text-align: left; border-radius: 48px }
+#mic[aria-pressed=true] { color: var(--green); background: #193529 }
+#mic svg { width: 25px; height: 25px }
+footer .disclosure { display:none; color:var(--muted); text-align:center; text-wrap:balance; font-size:.82rem; line-height:1.34 }
+body:has(.hero) footer:has(#mic[aria-pressed=false]) .disclosure { display:block }
+#type { gap: 8px }
+#type input { flex: 1 }
+#type button { color: var(--gold); padding-inline: 18px }
+#timerDecision:not([hidden]), #recovery, #recovery .row { display: flex; flex-wrap: wrap; gap: 6px }
+#timerDecision button, #recovery button { flex: 1; font-size: .92rem; padding: 9px }
+
+/* The native dialog keeps keyboard focus inside and handles Escape. */
+dialog {
+  color: var(--text); background: #1b191c; border: 1px solid var(--line); border-radius: 26px;
+  width: min(560px,94vw); max-width: none; max-height: 91vh; max-height: 91dvh;
+  padding: 22px; overflow: auto; overscroll-behavior: contain;
+  scroll-padding-block: 57px 18px;
+}
+dialog::backdrop { background: #000a }
+dialog .close { float: right; min-width: 48px; margin: 0 0 6px 8px; padding:0; border-radius: 50%; font-size: 1.6rem }
+dialog h2 { padding-block: 9px; margin-bottom: 12px }
+dialog p { color: #e1dcd7; margin-bottom: 12px; clear:both }
+dialog label { margin-block: 12px; min-width: 0 }
+dialog label:has(input[type=checkbox]) { min-height: 48px; font-weight: 400; cursor: pointer }
+dialog .row>label { flex:1 }
+dialog button:not(.flat,.primary) { background: var(--raised) }
+dialog button.wide, dialog article>button { margin-block: 4px }
+dialog .wide { clear: both }
+dialog details { margin-top: 10px }
+dialog select { margin: 6px 0 16px }
+#manual { display: block }
+#manual label { display: block; margin: 12px 0 6px }
+#manual textarea, #recipeBlock { margin-block: 8px }
+#manual small { display: block; margin: 8px 0; color: #ffc4a9 }
+#fillRecipe { margin: 5px 0 10px }
+dialog:has(.videoGuide) { width: min(800px,96vw) }
+.frame { display:block; width:100%; aspect-ratio:16/9; border:0; border-radius:15px; background:#121012; margin: 12px 0 }
+#traceDetail { font-size: .94rem }
+.portionBar { gap: 8px }
+.portionBar .row { flex-wrap: wrap; gap: 6px }
+.portionBar [data-a=portions] { font-size: .96rem; padding-inline: 13px }
+#portionRows { margin-block: 12px }
+#portionRows .portionRow { border-block-start: 1px solid #484348; padding-block: 12px }
+#portionRows .portionRow b, #portionRows .portionRow strong { font-weight: 700; line-height: 1.25 }
+#portionRows .portionRow small { display: block; margin-top: 5px; font-size: .9rem; line-height: 1.35 }
+.portionActions {
+  display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
+  position: sticky; z-index: 2; bottom: -22px;
+  border-top: 1px solid #484348; background: #1b191c; padding: 8px 0 14px;
+}
+.portionActions button { flex: 1 1 auto }
+dialog:has(.portionActions) { scroll-padding-bottom: 155px }
+@media (min-height:481px) {
+  dialog:has(.portionActions) .close { position: sticky; z-index: 3; top: 0 }
+  dialog:has(.portionActions) article>h2:first-child {
+    position:sticky; z-index: 2; top: 0; min-height:54px;
+    background: #1b191c; box-shadow: 0 -22px #1b191c;
+  }
+}
+@media (max-height:480px) { .portionActions { position: static } }
+
+/* Wide screens keep the ingredients and the step in view together. */
+@media (min-width: 861px) {
+  #cookView { padding-top: max(8px,env(safe-area-inset-top)) }
+  header { margin-bottom: 10px }
+  .prep .sticky { position: sticky; top: 8px }
+  footer {
+    grid-template-columns: minmax(0,1.45fr) minmax(0,1fr);
+    gap: 6px 24px;
+    padding-inline: max(var(--edge), calc((100vw - var(--measure))/2));
+    align-items: center;
+  }
+  footer>* { max-width: none }
+  #actions { grid-column: 1; align-self:center }
+  footer>*:not(#actions) { grid-column: 1/-1 }
+  footer:has(#actions:not(:empty)) .dock { grid-column: 2; grid-row: 2 }
+  footer:has(#actions:not(:empty)) #actions { grid-row: 2 }
+  #clocks { grid-row: 1; grid-template-columns: repeat(auto-fit,minmax(min(375px,100%),1fr)) }
+  #actions:has(>button:nth-child(2)) { grid-template-columns: minmax(0,1fr) auto; gap: 8px }
+  #actions>.wide { height:100% }
+  .dock { gap: 6px 12px }
+  footer:has(#actions:empty) .dock { grid-template-columns: auto minmax(0,1fr) auto }
+  footer:has(#actions:empty) .dock>.grow { grid-column: 2 }
+  footer:has(#actions:empty) .dock>[data-a=type] { grid-column: 3 }
+  footer:has(#actions:not(:empty)) .dock>.grow { max-height: 136px; overflow: auto }
+  #reply { max-height: 5.6em }
+  .dock>[data-a=type] { justify-self:end }
+  #actions, #clocks, .dock, .diagnose { min-width:0 }
+}
+@media (min-width:861px) and (max-height:760px) { .prep .sticky { position:static } }
+@media (max-width:860px) {
+  main { margin-inline: calc(-1 * var(--edge)); padding-inline: var(--edge) }
+  .prep,.cook,.grid { grid-template-columns:minmax(0,1fr); gap:18px }
+  .grid { margin-top: 12px }
+  .grid section:first-child>[data-a=paste] { padding-left:0 }
+  .grid section { padding-top: 14px }
+  .grid section:first-child { border: 0; padding-top: 5px }
+  .hero,.picture {
+    margin-inline: calc(-1 * var(--edge));
+    border-radius: 0; background-position: 72% 51%;
+    padding: 18px var(--edge) 4px;
+  }
+  .hero { min-height: clamp(238px,39dvh,405px) }
+  .hero::before { background: linear-gradient(0deg,#0c0b0d 0%,#0c0b0df2 15%,#0c0b0daf 48%,#0c0b0d00 91%) }
+  .hero>div { width: 100% }
+  .hero h1 { font-size: 2.65rem; margin-block: 6px 3px }
+  .manualStart { width: 100%; margin-top: 18px }
+  .picture { min-height: clamp(162px,26dvh,280px) }
+  .picture::before { background:linear-gradient(0deg,#0c0b0d 0%,#0c0b0dc7 34%,transparent 97%) }
+  .picture h1 { font-size: 2.15rem }
+  .other { min-height: 140px }
+  .pad { padding: 16px 0 0 }
+  .pad p { margin-bottom: 0 }
+  .ingredient .item { gap: 8px }
+  .portionActions { bottom: min(-22px, -1 * env(safe-area-inset-bottom)) }
+  .cook { margin-top: 18px }
+  .step h1 { font-size: 2.28rem; margin-bottom: 14px }
+  .step p { font-size: 1.28rem }
+  .cook aside { border: 0; border-top:1px solid var(--line); padding: 18px 0 0 }
+  .stepFoods { display:flex; flex-direction:column; gap:12px }
+  .stepFoods .item { flex-direction: row; gap: 12px; text-align:left }
+  .stepFoods .item img,.stepFoods .dot { width: 54px; height: 54px }
+  .stages li>span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+  .stages .meter { margin-top:0 }
+  .simple { max-width: none }
+  .outcomes { flex-direction: column }
+  .outcomes button { text-align: left }
+  dialog, dialog:has(.videoGuide) { width: min(100%,620px); margin: auto auto 0; border-radius: 25px 25px 0 0; border:0; padding: 14px 20px max(22px,env(safe-area-inset-bottom)) }
+}
+@media (max-width:450px) {
+  #import button { padding-inline: 12px }
+  .nav { gap: 6px }
+  .nav button { padding: 9px 11px }
+  .nav button:not(.primary) { font-size: .94rem }
+  .nav .primary { font-size:1rem }
+  .clock button { padding-inline: 9px }
+  .clock strong { font-size: 1.05rem }
+  .clock small { font-size: .82rem }
+  .dock button { padding-inline: 7px }
+  .dock .grow { padding: 7px 11px }
+  .diagnose { font-size: .8rem; flex-wrap:wrap }
+  .diagnose:has(#quiet:not([hidden])) #latency { flex-basis:100% }
+  .diagnose:has(#quiet:not([hidden])) button { flex:1 1 auto }
+  #latency { max-height:2.5em; overflow-y:auto }
+  .diagnose button { font-size: .82rem }
+}
+@media (max-width:355px) {
+  :root { --edge: 13px }
+  header { gap: 2px }
+  header .brand { font-size: 36px }
+  .hero h1 { font-size:2.26rem }
+  .step h1 { font-size: 2rem }
+  .step p { font-size: 1.19rem }
+  .item img,.item .dot { width: 40px; height:40px }
+  .ingredient .item { gap: 6px }
+  .item button.stock { font-size:.86rem; padding:6px 9px }
+  .nav { gap: 4px }
+  .nav button { padding-inline: 7px }
+  .clock { padding-left:8px; gap:5px }
+  .clock button { padding-inline:7px; font-size:.86rem }
+  .diagnose { gap:4px }
+  .diagnose button { padding-inline:6px }
+  dialog, dialog:has(.videoGuide) { padding-inline: 14px }
+}
+@media (max-height:710px) {
+  header { padding-block: 3px }
+  .hero { min-height: 33dvh }
+  .hero p { font-size:.95rem }
+  .manualStart { margin-top: 12px }
+  .picture { min-height: 23dvh }
+  footer { padding-block: 5px max(5px,env(safe-area-inset-bottom)); gap: 4px }
+  .step h1 { margin-bottom: 10px }
+  .currentStage { margin-bottom: 10px }
+  .cue { margin-block: 12px }
+  .dock .grow { padding-block: 6px }
+  #reply { max-height: 3em }
+  #heard { max-height: 1.45em }
+}
+@media (max-height:510px) {
+  footer { max-height:78dvh }
+  footer:has(#type:not([hidden])) #type { position:sticky; bottom:0; background:var(--ink); padding-top:4px }
+  .hero,.picture { min-height:180px }
+  #clocks { max-height: 120px }
+  footer:has(#type:not([hidden])) #clocks { max-height: 58px }
+  .diagnose button { min-height:44px }
+  #type { gap: 6px }
+  footer:has(#type:not([hidden])) #latency { max-height: 1.3em }
+  footer:has(#type:not([hidden])) .dock .grow { max-height: 3rem; overflow-y: auto }
+  footer:has(#type:not([hidden])) #heard { max-height: 1.4em }
+  footer:has(#type:not([hidden])) #reply { max-height: none }
+  footer:has(#type:not([hidden])) .disclosure { display: none }
+}
+@media (min-width:660px) and (max-width:860px) and (max-height:510px) {
+  footer { grid-template-columns: minmax(0,1fr) minmax(0,1fr); column-gap: 14px }
+  #clocks, .diagnose, #timerDecision, #recovery, #type { grid-column: 1/-1 }
+  #clocks { grid-template-columns:repeat(auto-fit,minmax(300px,1fr)) }
+  #actions { grid-row: 2 }
+  .dock { grid-row: 2; grid-column: 2 }
+  footer:has(#actions:empty) .dock { grid-column: 1/-1 }
+  footer .disclosure { grid-column: 1/-1 }
+  #actions { align-self:center }
+  .dock>.grow { max-height: 3rem; overflow-y: auto }
+}
+@media (max-width:659px) and (max-height:510px) {
+  footer { max-height: max(230px,84dvh) }
+  footer:has(#type:not([hidden])) .diagnose { gap: 2px 6px }
+  footer:has(#type:not([hidden])) .dock .grow { max-height: 2rem; padding-block: 2px }
+  footer:has(#type:not([hidden])) #type { padding-top:0 }
+  footer:has(#type:not([hidden])) #type input { min-height: 46px; padding: 7px 11px }
+  footer:has(#type:not([hidden])) #type button { min-height: 46px }
+  footer:has(#type:not([hidden])) #clocks { max-height: 61px }
+}
+@media (prefers-reduced-motion:reduce) { * { transition:none!important } }
+.findBar { margin: 0 0 14px }
+.findBar button { background:var(--surface); color:var(--gold); text-align:left; padding:13px 18px }
+.findBar small { color:var(--muted); font-weight:400 }
+.item .zoomButton,.item .photoInfo button.zoomButton { position:relative; inset:auto; display:grid; place-items:center; background:transparent; padding:0; border:0; border-radius:12px; min-width:44px; min-height:44px; width:auto; cursor:zoom-in }
+.item .zoomButton::after { content:'+'; position:absolute; bottom:0; right:0; color:var(--ink); background:var(--gold); border-radius:50%; width:16px; line-height:16px; font: bold 14px/16px sans-serif }
+.item .photoInfo .zoomButton::before,.item .photoInfo .zoomButton::after { display:none }
+#largeFood .zoomFood { display:flex; justify-content:center; padding:12px; background:var(--raised); border-radius:18px }
+#largeFood .zoomFood :is(.photoInfo,img,.dot) { display:block; width:min(65vw,300px); height:min(65vw,300px); object-fit:contain; border-radius:12px }
+.sourcePhoto { display:block; width:100%; max-height:40vh; object-fit:contain; border-radius:14px; margin:12px 0 }
+.sourceRead section { border-top:1px solid var(--line); padding:16px 0 }
+.sourceRead section b { color:var(--gold) }
+#dishSearch form input { min-width:0; flex:1 }
+#searchResults .suggestion { margin:5px 0; text-align:left; display:block }
+#searchResults small { display:block; color:var(--muted) }
+.item .photoInfo .zoomButton + button::before { display:none }
+.item .photoInfo .zoomButton + button { bottom:-9px; right:-7px }
+#dishSearch form { flex-wrap:wrap }
+#dishSearch form input { flex-basis:116px }
+#world28 {margin:12px 0}
+#world28 summary {cursor:pointer; padding:11px 0; font-weight:600}
+#world28 h3 {font-size:1rem; margin:12px 0 3px}
+#world28 .row,#dishSearch .web28 {gap:6px}
+#world28 button {padding:8px 10px}
+#dishSearch .web28 button {flex:auto; font-size:.92rem}
+#dishSearch .groundAnswer {white-space:pre-wrap; overflow-wrap:anywhere}
+#dishSearch .groundLinks {display:flex; gap:12px; flex-wrap:wrap; margin:14px 0; overflow-wrap:anywhere}
+
+/* Build 29. A single workspace for finding, preparing and cooking a dish. */
+:root{--ink:#101310;--surface:#202521;--raised:#30362f;--text:#fff9ed;--muted:#bcbeb5;--gold:#ffbf83;--green:#abebbf;--line:#373c36;--wash:#28372c;--accent:#ffbf83;--accentText:#301b09;--input:#181c18;--soft:#392c20;--alert:#ffc4a9;--sheet:#1b201b}
+:root[data-theme=light]{color-scheme:light;--ink:#fffaf1;--surface:#f3ecdf;--raised:#e9decd;--text:#232a22;--muted:#625e56;--line:#ddd4c7;--gold:#993908;--green:#175438;--wash:#d9eedf;--accent:#ac410d;--accentText:#fffaf4;--input:#fffefa;--soft:#ffead7;--alert:#952e16;--sheet:#fffaf1}
+body{background:var(--ink)}
+input,textarea,select{background:var(--input);border-color:var(--line)}
+input::placeholder,textarea::placeholder{color:var(--muted)}
+
+button:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline-color:var(--gold)}
+dialog,.portionActions,dialog .portionActions{background:var(--sheet);box-shadow:none}
+.cue{color:var(--muted);border-color:var(--gold)}
+.warning,#swapError,#timeErr,#error,.stock.absent{color:var(--alert)}
+.suggestion,.step [data-a=timer],.watchStep,.stock.absent{background:var(--soft)}
+.suggestion{color:var(--gold)}
+.checkItem[aria-pressed=true],.updates button,.stock.checked,.outcomes button,#mic[aria-pressed=true]{background:var(--wash);color:var(--green)}
+.primary,.prepAction [data-a=resolve],#actions [data-a=resolve]:only-child,.clock.expired [data-a^="done:"]{background:var(--accent);color:var(--accentText)}
+[data-theme=light] .outcomes button[aria-pressed=true]{background:var(--green);color:white}
+[data-theme=light] .meter i:not(.on){background:var(--line)}
+header{gap:3px;padding-block:6px}
+header button.square,header [data-a=book]{min-height:44px;height:44px;width:44px;padding:0}
+header [data-a=book] span{display:none}
+header .brand{font-size:2.35rem;line-height:1}
+[data-view=cook] header,[data-view=prep] header{padding-block:1px}
+[data-view=cook] header .brand,[data-view=prep] header .brand{font-size:1.85rem;min-height:44px}
+.findBar{margin:clamp(12px,3.6vh,34px) 0 26px}
+.findBar h1{font-size:clamp(2rem,8.3vw,3.6rem);letter-spacing:-.055em;margin-bottom:19px}
+.findBar button,.sessionControls button,.film,.bring29 button.flat,.nav button,.step>.row>button{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.findBar button{border:1px solid var(--line);border-radius:19px;font-size:1.1rem;gap:12px;background:var(--surface);padding:17px 18px;min-height:60px}
+.findBar button span{flex:1;color:var(--text)}
+
+.grid{margin-top:0;gap:clamp(10px,3vw,40px)}
+.grid>section{border:0;padding:0;min-width:0}
+.grid h2{font-size:1.23rem;letter-spacing:-.03em;margin-bottom:14px}
+.picks{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.picks button.hero{margin:0;padding:14px;min-height:clamp(145px,21dvh,238px);border-radius:20px;text-align:left;color:#fffaf1;justify-content:space-between;align-items:end;gap:2px;background-position:72% 49%;text-shadow:0 1px 5px #0009}
+.picks .hero::before{background:linear-gradient(0deg,#0b0907fa 0%,#110c06b0 28%,#150d0500 80%)}
+.picks strong,.picks small{display:block}
+.picks strong{font-size:clamp(1rem,4.6vw,1.42rem);letter-spacing:-.035em}
+.picks small{font-size:.82rem;color:#f3e6d7;margin-top:5px;font-weight:500}
+.picks svg{margin-bottom:3px;width:18px}
+.film,.bring29 .flat{font-size:.92rem;padding-left:0}
+.bring29 a{float:right;font-size:.82rem}
+.bring29 #import{gap:8px;margin-bottom:1px}
+.bring29 #import button{min-width:72px}
+#menuChoices:not([hidden])~.kitchen29,#menuChoices:not([hidden])~.grid .kitchen29{display:none}
+#menuChoices:not([hidden])~.findBar h1,.resume~.findBar h1{display:none}
+.resume~.findBar{margin-top:12px}
+@media(max-width:450px){.picks svg{display:none}.picks button.hero{padding:12px}.picks{gap:10px}.picks strong{font-size:min(1.08rem,4.75vw)}}
+@media(max-width:860px) and (max-height:720px){.findBar{margin:4px 0 14px}.findBar h1{margin-bottom:10px;font-size:1.75rem}.picks button.hero{min-height:118px}.grid h2{margin-bottom:8px}.findBar button{min-height:48px;padding:10px 14px}}
+/* Controls are available on every recipe, but a small portrait screen gives the food priority. */
+.sessionControls{gap:3px}
+.sessionControls button{gap:4px;padding:4px 8px;font-size:.85rem}
+.sessionControls svg{width:15px;height:15px}
+.sessionControls [data-a=endCook]{color:var(--muted)}
+main>.sessionControls{margin-bottom:0}
+[data-view=cook] main>.between{gap:0 6px;margin-bottom:6px}
+[data-view=cook] main>.between>div:first-child{flex:1;min-width:0;line-height:1.2}
+.step h1{font-size:clamp(1.9rem,7.5vw,2.85rem);margin-bottom:12px}
+.currentStage{margin-bottom:9px;color:var(--gold)}
+.cook{margin-top:20px}
+.step p{line-height:1.45}
+.step .cue{margin:15px 0;padding-left:13px}
+#context29:not(:empty){margin:12px 0}
+#context29 .item{padding:6px 10px;border:0;background:var(--soft);border-radius:16px;gap:4px;flex-wrap:wrap}
+#context29 .grow{flex:1 1 100px;text-align:left}
+#context29 .square{min-width:44px}
+.ingredient.inFocus{border-radius:14px;background:var(--soft);box-shadow:0 0 0 5px var(--soft);scroll-margin:16px}
+.ingredient.inFocus .item{border-color:transparent}
+.ingredient .itemLabel{min-width:0;flex:1;padding:5px 0;text-align:left;background:transparent;font-size:1rem;line-height:1.33}
+.ingredient .zoomButton,.ingredient .photoInfo .zoomButton,#context29 .zoomButton,.stepFoods .zoomButton{background:radial-gradient(circle at 40% 26%,#fffdf6,#eadfc9);border-radius:16px;overflow:hidden}
+.ingredient .zoomButton :is(img,.dot),#context29 .zoomButton :is(img,.dot){width:58px;height:58px;object-fit:contain}
+.item .zoomButton::after{display:none}
+.ingredient .checkItem{min-width:44px}
+.ingredient .stock:not(.absent):not(.checked){color:var(--gold);background:transparent}
+.ingredient .stock{font-size:.86rem;padding-inline:8px}
+@media(max-width:860px){
+ .prep{gap:14px}
+ .prep .picture{margin:0;min-height:90px;border-radius:18px;padding:14px 16px;font-size:.88rem}
+ .prep .picture::before{background:linear-gradient(90deg,#0c0b0de8,#0c0b0d78 72%,#0c0b0d33)}
+ .prep .picture .eyebrow{font-size:.65rem;padding:2px 4px;display:none}
+ .prep .picture h1{font-size:1.65rem;margin:1px 0 4px}
+ .prep .pad{padding-top:9px}
+ .prep .pad>p.fine{margin-top:6px}
+ .prep section h2{font-size:1.35rem}
+ .prep section>.fine{margin-top:4px;font-size:.88rem}
+ .prep [data-a=rest]{background:transparent;color:var(--gold);font-size:.92rem;text-align:left;padding:6px 0;min-height:44px;margin:0}
+ .prep .item{padding:8px 0}
+ main>.sessionControls{position:absolute;right:var(--edge);top:calc(env(safe-area-inset-top) + 1px)}
+ [data-view=prep] #cookView{position:relative}
+ [data-view=prep] header{padding-right:150px}
+ [data-view=prep] header [data-a=book]{display:none}
+ [data-view=prep] .sessionControls button{padding:3px 5px}
+ .step>.row{gap:6px}
+ .step>.row button{font-size:.88rem;padding-inline:10px}
+ .stepFoods .item{justify-content:start}
+}
+@media(max-width:355px){
+ .ingredient .zoomButton :is(img,.dot){width:46px;height:46px}
+ .ingredient .stock{padding-inline:4px}
+ [data-view=prep] header .brand{font-size:1.5rem}
+ [data-view=prep] .sessionControls button{font-size:.8rem}
+ [data-view=prep] .sessionControls svg{display:none}
+ [data-view=prep] header{padding-right:116px}
+ [data-view=cook] .sessionControls button{font-size:.8rem;padding:4px}
+}
+/* The conversation and the current decision share the same action area. */
+footer{background:var(--ink);padding-top:8px;gap:6px}
+.dock .grow{background:var(--surface)}
+#mic{justify-self:stretch;justify-content:center;background:var(--wash);color:var(--green);min-height:48px;font-size:1rem}
+[data-view=home] #mic[aria-pressed=false]{background:var(--accent);color:var(--accentText);min-height:54px}
+#mic[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--green)}
+.dock button[data-a=type]{background:var(--surface);border-radius:40px;padding-inline:16px}
+#mic svg{width:22px;stroke-width:2.2}
+.dock{gap:7px}
+#actions .nav{grid-template-columns:48px 48px minmax(0,1fr)}
+#actions .nav button{min-height:48px;padding:6px 10px}
+#actions .nav button:not(.primary){background:var(--surface)}
+#reply{max-height:clamp(4.3em,12dvh,8rem)}
+#heard{max-height:1.5em}
+.clock{background:var(--soft);padding-block:2px}
+.clock small{color:var(--muted)}
+.clock button{background:var(--surface);color:var(--text)}
+.clock.expired{background:#793319;color:white}
+.clock.expired small{color:#fff7e7}
+#clocks>.fine{font-size:.77rem}
+footer:has(#timerDecision:not([hidden])) #actions{display:none}
+#timerDecision:not([hidden]){grid-row:auto}
+#timerDecision button{min-height:48px}
+footer:has(#timerDecision:not([hidden])) #heard{display:none}
+@media(min-width:861px){
+ [data-view=home] .dock{max-width:720px;grid-template-columns:1fr auto}
+ [data-view=home] footer .dock>.grow{grid-column:1/-1;grid-row:1}
+ [data-view=home] .dock>[data-a=type]{grid-column:2}
+ [data-view=home] footer .disclosure{text-align:center}
+ .findBar{max-width:720px;margin:4vh auto 5vh}
+ .findBar h1{text-align:center;margin-bottom:30px}
+ .grid{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+}
+.sessionControls button{min-width:44px}
+dialog p{color:var(--text)}
+#manual small{color:var(--alert)}
+h1[tabindex="-1"]:focus{outline:none}
+[data-a=theme]{color:var(--gold)}
+[data-view=prep] [data-a=theme]{display:inline-flex}
+@media(max-width:860px){
+ [data-view=prep] header{padding-right:143px;gap:0}
+ [data-view=prep] header .brand{font-size:1.46rem;padding-right:0}
+ [data-view=prep] .sessionControls button{font-size:.78rem;gap:2px}
+}
+@media(max-width:380px){
+ [data-view=prep] header{padding-right:109px}
+ [data-view=prep] .sessionControls button{font-size:.75rem;padding-inline:2px}
+ [data-view=prep] .sessionControls svg{display:none}
+}
+[data-view=home] .dock #mic{width:100%}
+[data-theme=light] .portionActions{box-shadow:0 -15px var(--sheet)}
+@media(min-width:861px){
+ [data-view=home] footer:has(#actions:empty) .dock{grid-template-columns:1fr auto}
+ [data-view=home] footer:has(#actions:empty) .dock>.grow{grid-column:1/-1;grid-row:1}
+ [data-view=home] footer:has(#actions:empty) .dock>[data-a=type]{grid-column:2}
+}
+footer:has(#timerDecision:not([hidden])){border-color:var(--gold)}
+body:has(#timerDecision:not([hidden])) .step :is(.updates,.row){display:none}
+body:has(#timerDecision:not([hidden])) [data-a=history]{display:none}
+body:has(#timerDecision:not([hidden])) .step h1{color:var(--gold)}
+dialog:has(.portionActions) article>h2:first-child{background:var(--sheet);box-shadow:0 -22px var(--sheet)}
+.hasStepTimer .step button[data-a=timer]{display:none}
+.returnStep,.ingredientsLink{display:none!important}
+@media(max-width:860px){
+ .returnStep{display:block!important;float:right;margin-top:-14px}
+ .step>.row .ingredientsLink{display:inline-flex!important}
+ .step>.row{clear:both}
+ .cook aside .eyebrow{min-height:28px}
+ body:has(#timerDecision:not([hidden])) .cook section>p.fine{display:none}
+}
+/* When timing two pans, keep both stop buttons and the active choice in reach. */
+#timerDecision:not([hidden]){grid-row:2}
+footer:has(#timerDecision:not([hidden])) #clocks{grid-row:1}
+@media(min-width:861px),(min-width:660px) and (max-height:510px){
+ footer:has(#timerDecision:not([hidden])) .dock{grid-column:1/-1;grid-row:auto}
+}
+@media(max-height:710px){
+ footer:has(#timerDecision:not([hidden])) #reply{max-height:3.1em}
+ #timerDecision button{padding-inline:5px;font-size:.84rem}
+}
+
+/* Cooking has one header and one toolbar at every width. */
+[data-a=hideCaption], [data-view=cook] header{display:none}
+.cookTop{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:7px;border-bottom:1px solid var(--line)}
+.cookTop .currentStage{display:flex;align-items:baseline;min-width:0;gap:12px;letter-spacing:0;text-transform:none;color:var(--muted);font-size:.94rem;font-weight:400;margin:0}
+.currentStage b{font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.currentStage span{white-space:nowrap;border-left:1px solid var(--line);padding-left:12px}
+.cookTop button{display:grid;place-items:center;width:44px;height:44px;min-height:44px;flex:none;margin-right:0}
+.cookTop svg{width:23px;height:23px;stroke-width:3.4}
+.cookMenu{clear:both}
+.cookMenu h2{margin:6px 42px 8px 0;text-wrap:wrap}
+.cookMenu p.fine{color:var(--muted);margin-bottom:14px}
+.cookMenu .flat{display:flex;align-items:center;text-align:left;gap:13px;padding:12px 6px;width:100%;font-weight:550;margin:0;font-size:1rem}
+.cookMenu svg{color:var(--muted)}
+.cookMenu .preferences,.cookMenu .exitOptions{display:flex;flex-wrap:wrap;gap:6px;border-top:1px solid var(--line);margin-top:9px;padding-top:9px}
+.cookMenu :is(.preferences,.exitOptions) button{flex:1 1 130px;gap:7px;font-size:.9rem}
+.cookMenu .exitOptions [data-a=endCook]{color:var(--alert)}
+[data-view=cook] .cook{margin-top:clamp(24px,4dvh,52px)}
+[data-view=cook] .step h1{color:var(--text);font-size:clamp(2rem,6.7vw,2.9rem);letter-spacing:-.043em;font-weight:700;margin-bottom:18px}
+[data-view=cook] .step>p{font-size:clamp(1.23rem,2.4vw,1.52rem);line-height:1.52;letter-spacing:-.012em}
+[data-view=cook] .step .cue{font-size:1rem;line-height:1.5;color:var(--muted);border-left:2px solid var(--gold);margin:21px 0 24px;padding-left:14px;text-wrap:pretty}
+.stepTools{display:flex;flex-wrap:wrap;align-items:center;gap:5px 12px;margin:10px 0 8px}
+.stepTools button,.progressChoices summary{display:inline-flex;align-items:center;gap:6px;padding:6px 0;font-size:.93rem;min-height:46px;background:none;color:var(--muted);font-weight:550}
+.step .stepTools [data-a=timer]{background:var(--soft);color:var(--gold);padding-inline:12px;border-radius:14px}
+.stepTools .watchStep{color:var(--text)}
+.stepTools svg{width:18px;height:18px}
+.progressChoices{border-top:1px solid var(--line);margin-top:14px}
+.progressChoices summary{display:flex;justify-content:space-between;cursor:pointer;list-style:none;font-weight:500;padding-block:12px}
+.progressChoices summary::-webkit-details-marker{display:none}
+.progressChoices summary svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round}
+.progressChoices[open] summary svg{transform:rotate(180deg)}
+.progressChoices .updates{margin:2px 0 14px}
+[data-view=cook] .cook aside .eyebrow{font-size:.85rem;letter-spacing:0;font-weight:600;text-transform:none;margin-bottom:6px}
+[data-view=cook] .cook aside .returnStep{font-size:.85rem;font-weight:500}
+[data-view=cook]:has(#timerDecision:not([hidden])) .stepTools,[data-view=cook]:has(#timerDecision:not([hidden])) .progressChoices{display:none}
+@media(max-width:860px){
+ .stepTools .ingredientsLink{display:inline-flex!important}
+ [data-view=cook] .cook{gap:16px}
+ [data-view=cook] .cook aside{padding-top:17px}
+ .stepTools{justify-content:flex-start;gap:7px 18px}
+ [data-view=cook] .cook aside .stepFoods{flex-direction:row;flex-wrap:wrap;gap:10px 18px}
+ [data-view=cook] .cook aside .stepFoods .item{flex:1 1 150px;text-align:left;font-size:.9rem;gap:9px;line-height:1.35}
+}
+@media(max-width:430px){.stepTools{gap:6px 12px}.stepTools button{font-size:.88rem}.stepTools svg{width:17px;height:17px}}
+@media(max-width:370px){
+ .stepTools{gap:4px 9px}.stepTools button{font-size:.83rem}
+ .step .stepTools [data-a=timer]{padding-inline:8px}
+ .stepTools .ingredientsLink svg,.stepTools .watchStep svg{display:none}
+}
+body[data-view=cook] footer{
+ display:grid;grid-template-columns:44px minmax(0,1.25fr) 44px minmax(0,1fr);
+ grid-template-rows:auto;gap:0 6px;align-items:center;
+ padding-inline:max(var(--edge),env(safe-area-inset-left),calc((100vw - 680px) / 2)) max(var(--edge),env(safe-area-inset-right),calc((100vw - 680px) / 2));
+ padding-block:10px max(10px,env(safe-area-inset-bottom));max-height:65dvh
+}
+body[data-view=cook].firstStep footer,body[data-view=cook] footer:has(#timerDecision:not([hidden])){grid-template-columns:minmax(0,1.3fr) 44px minmax(0,1fr)}
+[data-view=cook] footer #actions:not(:empty),[data-view=cook] footer #actions .nav,[data-view=cook] footer .dock{display:contents}
+[data-view=cook] footer:has(#timerDecision:not([hidden])) #actions:not(:empty){display:none}
+[data-view=cook] footer #clocks{grid-area:1/1/2/-1;margin-bottom:8px}
+[data-view=cook] footer .diagnose{grid-area:2/1/3/-1;margin-bottom:6px}
+[data-view=cook] footer .dock .grow{grid-area:3/1/4/-1;margin:0 auto 7px;background:transparent;position:relative;padding:4px 42px 5px 1px;min-width:0;width:100%;max-height:unset}
+[data-view=cook] footer #timerDecision:not([hidden]){grid-area:4/1/5/-1;margin-bottom:8px}
+[data-view=cook] footer #recovery{grid-area:5/1/6/-1;margin-bottom:6px}
+[data-view=cook] footer #type{grid-area:6/1/7/-1;margin-bottom:8px}
+[data-view=cook] .dock #reply{font-size:.97rem;max-height:clamp(4.5em,13dvh,8rem);line-height:1.43}
+[data-view=cook] .dock #heard{font-size:.84rem}
+[data-view=cook] .dock [data-a=hideCaption]{display:grid;position:absolute;top:50%;right:0;transform:translateY(-50%);width:44px;height:44px;min-height:44px;place-items:center;color:var(--muted)}
+[data-view=cook] footer:has(#timerDecision:not([hidden])) .dock [data-a=hideCaption]{display:none}
+[data-view=cook] footer:has(#timerDecision:not([hidden])) .dock .grow{padding-right:0}
+[data-view=cook] footer #actions .nav button,[data-view=cook] footer .dock :is(#mic,[data-a=type]){
+ grid-row:7;display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;width:100%;min-height:50px;
+ border-radius:16px;padding:8px 4px;line-height:1.2;font-size:1rem
+}
+[data-view=cook] footer #actions .nav [data-a=back]{grid-column:1;background:transparent}
+[data-view=cook] footer #actions .nav .primary{grid-column:-2/-1;margin:0}
+[data-view=cook] footer .dock #mic{grid-column:-4/-3;background:var(--surface);color:var(--text);font-weight:600}
+[data-view=cook] footer .dock #mic svg{color:var(--green)}
+[data-view=cook] footer .dock #mic[aria-pressed=true]{background:var(--wash);color:var(--green)}
+[data-view=cook] footer .dock [data-a=type]{grid-column:-3/-2;background:transparent;color:var(--muted)}
+[data-view=cook] footer .dock [data-a=type] span{display:none}
+[data-view=cook] footer:has(#type:not([hidden])) .dock [data-a=type]{background:var(--soft);color:var(--gold)}
+[data-view=cook] footer:has(#timerDecision:not([hidden])) .dock #mic{grid-column:1/3}
+[data-view=cook] footer:has(#timerDecision:not([hidden])) .dock [data-a=type]{grid-column:3}
+[data-view=cook] .dock .grow:has(#reply:empty):has(#heard:empty){display:none}
+@media(max-width:385px){
+ [data-view=cook] footer .dock #mic,[data-view=cook] footer #actions .nav button{font-size:.9rem;gap:4px}
+ [data-view=cook] footer .dock #mic svg{width:18px}
+ [data-view=cook] footer #actions .nav .primary svg{width:17px}
+}
+@media(max-width:354px){
+ body[data-view=cook] footer{column-gap:3px}
+ [data-view=cook] footer .dock #mic svg{display:none}
+ [data-view=cook] footer #actions .nav .primary svg{display:none}
+}
+
+/* On a phone, keep only this step’s food visible until the list is requested. */
+@media(max-width:860px){
+ [data-view=cook] .cook aside:not(:has(details[open])) .returnStep,
+ [data-view=cook] .cook aside>details:not([open]),
+ [data-view=cook] .cook aside>details:not([open])~.sampleCredit,
+ [data-view=cook] .cook aside:not(:has(.stepFoods,details[open])){display:none!important}
+ [data-view=cook] .cook aside .eyebrow{min-height:0;margin-bottom:8px}
+ [data-view=cook] .cook aside .stepFoods{padding-bottom:9px}
+ [data-view=cook] .cook aside>details[open]>summary{min-height:44px;display:flex;align-items:center}
+ [data-view=cook] .clock:not(.expired) .dueTime{display:none}
+ [data-view=cook] .clock small{font-size:.81rem}
+ [data-view=cook] .clock .grow{min-width:0}
+ [data-view=cook] .clock button{flex-shrink:0}
+ [data-view=cook] .stepTools .ingredientsLink[aria-expanded=true]{color:var(--gold)}
+}
+
+/* Keep native status announcements when a timer already shows the result. */
+[data-view=cook] footer .dock .grow:has(.timerReceipt):has(#heard:empty){
+ position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;padding:0;margin:0
+}
+[data-view=cook] .dock .grow:has(.timerReceipt):has(#heard:empty) [data-a=hideCaption]{display:none}
+[data-view=cook] footer:has(#timerDecision:not([hidden])) .dock #reply{font-size:.93rem;line-height:1.4;max-height:7em}
+
+/* Stir 31 · controls share a short press, a softer release and a high contrast focus ring. */
+:root{--settle:cubic-bezier(.2,.78,.22,1);--spring:cubic-bezier(.16,.9,.35,1.26);--tint:color-mix(in srgb,var(--gold) 12%,transparent);--hit:color-mix(in srgb,var(--gold) 44%,var(--line))}
+:where(button,summary,a,[role=button]){touch-action:manipulation}
+button,summary,a,[role=button],input,select,textarea{
+ transition:background-color .17s,color .17s,border-color .17s,box-shadow .17s,scale .22s var(--spring),opacity .16s
+}
+button svg,button .dot,button img,button.brand span,.picks strong,.ingredient .checkItem:before,summary svg{
+ transition:transform .28s var(--settle),color .16s,background-color .18s,border-color .16s
+}
+button svg{pointer-events:none}
+:is(button,summary,input,select,textarea,a,[role=button]):focus-visible{
+ outline:3px solid var(--gold);outline-offset:3px;box-shadow:0 0 0 2px var(--ink)
+}
+:is(input,select,textarea):focus-visible{border-color:var(--gold);outline-width:2px;outline-offset:2px}
+:is(button,summary):not(:disabled):active{scale:.965;transition-duration:65ms}
+:is(.hero,.findBar button,.wide,.primary,#mic):not(:disabled):active{scale:.986}
+button:disabled{cursor:not-allowed}
+.picks .hero:after{content:"";position:absolute;inset:0;z-index:-2;background:inherit;transition:transform .52s var(--settle)}
+.picks .hero:before{transition:opacity .32s}
+.picks strong,.brand span{transform-origin:left center}
+.picks .hero:focus-visible,.picks .hero:active{box-shadow:0 0 0 2px var(--gold)}
+.picks .hero:is(:active,:focus-visible):after{transform:scale(1.045)}
+.checkItem svg{width:21px;height:21px;stroke-width:2.65}
+.ingredient .checkItem[aria-pressed=true]{background:none}
+.ingredient .checkItem[aria-pressed=true]:before{background:var(--wash);border-color:var(--green)}
+.ingredient .checkItem[aria-pressed=true] svg{position:relative;color:var(--green)}
+.checkItem[aria-pressed=false] svg{opacity:0}
+#heard:not(:empty){cursor:pointer}
+#heard:empty{display:none}
+.ingredient .itemLabel{border-radius:9px}
+.stepTools button,.progressChoices summary,.film,.bring29 .flat{border-radius:10px}
+@media(hover:hover) and (pointer:fine){
+ button:enabled:hover,summary:hover{box-shadow:inset 0 0 0 1px var(--hit);color:var(--gold)}
+ button.flat:enabled:hover,.cookMenu .flat:enabled:hover,.ingredient .stock:enabled:hover,.ingredient .itemLabel:enabled:hover,
+ .stepTools button:enabled:hover,.dock button:enabled:hover,[data-view=cook] footer .dock [data-a=type]:enabled:hover,
+ [data-view=cook] footer #actions .nav [data-a=back]:enabled:hover,summary:hover{
+  background-color:var(--tint);color:var(--gold);box-shadow:0 0 0 4px var(--tint)
+ }
+ .cookMenu [data-a=endCook]:enabled:hover,.sessionControls [data-a=endCook]:enabled:hover,[data-a^="delete:"]:enabled:hover{color:var(--alert);background-color:color-mix(in srgb,var(--alert) 12%,transparent)}
+ button.primary:enabled:hover,button.manualStart:enabled:hover,#actions button:is(.primary,[data-a=resolve]):enabled:hover,
+ [data-view=home] .dock #mic[aria-pressed=false]:hover,.clock.expired button[data-a^="done:"]:enabled:hover{
+  background-color:color-mix(in srgb,var(--accent) 91%,var(--text));color:var(--accentText);box-shadow:0 4px 14px -6px color-mix(in srgb,var(--accent) 54%,transparent)
+ }
+ .dock #mic:enabled:hover,[data-view=cook] footer .dock #mic:enabled:hover,.updates button:enabled:hover,.outcomes button:enabled:not([aria-pressed=true]):hover{
+  background:var(--wash);color:var(--green);box-shadow:inset 0 0 0 1.5px var(--green)
+ }
+ .outcomes button[aria-pressed=true]:hover{box-shadow:0 0 0 2px var(--green)}
+ .findBar button:enabled:hover{border-color:var(--gold);background:var(--soft);box-shadow:0 4px 14px -8px var(--hit)}
+ .picks .hero:enabled:hover{color:#fffaf1;box-shadow:0 0 0 2px var(--gold),0 7px 16px -8px #08070370}
+ .picks .hero:hover:after{transform:scale(1.064)}
+ .picks .hero:hover strong{transform:translateY(-2px)}
+ .findBar button:hover svg:last-child,.picks .hero:hover svg,.nav [data-a=next]:hover svg{transform:translateX(3px)}
+ .nav [data-a=back]:hover svg{transform:translateX(-3px)}
+ button.brand:hover{box-shadow:none;color:var(--text)}
+ button.brand:hover span{transform:translate(1px,-3px) scale(1.22)}
+ [data-a=theme]:hover svg{transform:rotate(32deg)}
+ [data-a=book]:hover svg{transform:translateY(-2px) rotate(-7deg)}
+ [data-a=repeat]:hover svg{transform:rotate(-34deg)}
+ [data-a=settings]:hover svg{transform:rotate(-9deg)}
+ [data-a=timer]:hover svg,[data-a=custom]:hover svg{transform:rotate(12deg) scale(1.11)}
+ [data-a=cookMenu]:hover svg,[data-a=type]:hover svg,[data-a=video]:hover svg,[data-a=watch]:hover svg{transform:scale(1.11)}
+ .step .stepTools [data-a=timer]:enabled:hover{background:var(--soft);box-shadow:inset 0 0 0 1.5px var(--gold)}
+ .item .checkItem:enabled:hover{box-shadow:none;color:var(--green)}
+ .ingredient .checkItem:hover:before{background-color:var(--wash);border-color:var(--green);transform:scale(1.09)}
+
+ .item button.zoomButton:hover{cursor:zoom-in;box-shadow:0 0 0 2px var(--gold)}
+ .zoomButton:hover :is(img,.dot){transform:scale(1.105) rotate(-3deg)}
+ #heard:not(:empty):hover,a:hover{color:var(--gold);text-decoration:underline;text-underline-offset:3px}
+ :is(input,textarea,select):enabled:hover{border-color:var(--gold)}
+}
+@media(hover:none){
+ button:enabled:active,summary:active{box-shadow:inset 0 0 0 2px currentColor}
+}
+.cookTop{position:relative}
+.stepTrace,.timeTrace{display:block;pointer-events:none;position:absolute;height:2px;left:0;right:0;bottom:-1px;transform-origin:left center;background:var(--gold);border-radius:2px;opacity:.73}
+.clock{position:relative}
+.timeTrace{bottom:0;left:12px;right:12px;opacity:.74;transition:transform .48s linear}
+.clock.expired .timeTrace{display:none}
+.finishTitle{display:flex;align-items:center;gap:12px;margin:18px 0 10px}
+.finishTitle h2{margin:0}
+.finishMark{width:46px;height:46px;flex:none;color:var(--green);stroke-width:1.9;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.finishMark .steam{stroke:var(--gold)}
+#latency:not(:empty){display:inline-flex;align-items:center;gap:7px}
+body:not([data-voice=off]) #latency:not(:empty):before{content:"";width:7px;height:7px;border-radius:50%;background:var(--green);flex:none}
+body:is([data-voice=processing],[data-voice=connecting],[data-voice=speaking]) #latency:not(:empty):before{background:var(--gold)}
+body:is([data-voice=quiet],[data-voice=retrying]) #latency:not(:empty):before{background:var(--muted)}
+body:is([data-voice=processing],[data-voice=speaking]) .dock #mic[aria-pressed=true],
+body:is([data-voice=processing],[data-voice=speaking]) footer .dock #mic[aria-pressed=true] svg{color:var(--gold)}
+body:is([data-voice=processing],[data-voice=speaking]) footer .dock #mic[aria-pressed=true]{background-color:var(--soft);box-shadow:inset 0 0 0 1px var(--gold)}
+body[data-voice=quiet] .dock #mic[aria-pressed=true]{color:var(--muted);box-shadow:inset 0 0 0 1px var(--line);background-color:var(--surface)}
+#mic .voiceWave path{transform-origin:50% 50%;transform-box:view-box;transition:transform .1s ease-out;stroke-linecap:round;vector-effect:non-scaling-stroke}
+body:not([data-voice=off]) #mic svg.voiceWave{display:block;width:25px}
+@media(max-width:354px){body:not([data-voice=off]) #mic svg.voiceWave{width:19px}}
+@keyframes greet{0%,100%{transform:scaleY(1)}40%{transform:scaleY(.46)}70%{transform:scaleY(1.15)}}
+@keyframes listening{0%,100%{transform:scaleY(.59)}50%{transform:scaleY(.99)}}
+@keyframes thinking{0%,65%,100%{transform:scaleY(.14)}30%{transform:scaleY(.72)}}
+@keyframes stirTalk{0%,100%{transform:scaleY(.32)}45%{transform:scaleY(1.05)}}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ body[data-voice=off] #mic:hover .voiceWave path{animation:greet .53s var(--settle) calc(var(--bar)*39ms)}
+}
+@media(prefers-reduced-motion:no-preference){
+ [data-voice=listening] .voiceWave path{animation:listening 2.1s ease-in-out calc(var(--bar)*-130ms) infinite}
+ :is([data-voice=connecting],[data-voice=processing],[data-voice=retrying]) .voiceWave path{animation:thinking 1.15s ease calc(var(--bar)*.09s - 1s) infinite}
+ :is([data-voice=hearing],[data-voice=speaking]) #mic:not(.audioLevel) .voiceWave path{animation:stirTalk .58s ease-in-out calc(var(--bar)*-.127s) infinite}
+ :is([data-voice=hearing],[data-voice=speaking]) #mic.audioLevel .voiceWave path{transform:scaleY(var(--peak, .45))}
+ [data-voice=quiet] .voiceWave path{transform:scaleY(.18)}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after,dialog::backdrop{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+ :is(button,summary):active{scale:1!important}
+ .picks .hero:after,.picks strong,button svg,.zoomButton img,.zoomButton .dot,.brand span,.checkItem:before{transform:none!important}
+}
+.voiceExamples>.demoBadge{display:inline-flex;align-items:center;gap:9px;color:var(--green);min-height:44px;font-weight:700}
+.demoBadge .voiceWave{stroke:currentColor;fill:none;stroke-width:2}
+.voiceExamples .wide{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;padding:15px 16px}
+.voiceExamples p.fine{margin:12px 0 0;font-size:.88rem;color:var(--muted)}
+@media(max-width:360px){body[data-view=cook] #mic[data-preview]{font-size:.79rem}}
+/* Keep a short response to one line when it fits, including outside cooking. */
+body:not([data-view=cook]) footer .dock .grow{position:relative;min-width:0;padding-right:49px;min-height:44px}
+body:not([data-view=cook]) footer .dock .grow [data-a=hideCaption]{
+ display:grid;place-items:center;position:absolute;right:2px;top:50%;transform:translateY(-50%);
+ width:44px;height:44px;min-height:44px;color:var(--muted);border-radius:50%
+}
+.dock #heard:not(:empty){max-height:2.8em}
+@media(hover:hover) and (pointer:fine){
+ .dock button[data-a=hideCaption]:enabled:hover,body:not([data-view=cook]) footer .dock .grow [data-a=hideCaption]:hover{
+  color:var(--gold);background:var(--soft);box-shadow:none
+ }
+ .ingredient .checkItem[aria-pressed=false]:hover:before{background:transparent;border-width:2px}
+}
+@media(max-width:360px){
+ body[data-view=cook] footer .dock #mic[data-preview] span{white-space:nowrap;font-size:.76rem}
+}
+
+@media(prefers-reduced-motion:no-preference){
+ body,footer,header,dialog{transition:background-color .21s ease,border-color .18s ease}
+}
+
+/* A separate square crop for each ingredient. Never scale a thumbnail into a wide panel. */
+.foodPlate{display:block;position:relative;overflow:hidden;isolation:isolate;height:58px;width:58px;aspect-ratio:1;background:#f5e7d4}
+.foodPlate img,.item .foodPlate img,.ingredient .zoomButton .foodPlate img,#context29 .zoomButton .foodPlate img,#largeFood .zoomFood .foodPlate img{
+ position:absolute;width:300%;height:300%;max-width:none;max-height:none;border-radius:0;object-fit:fill;transform:none;pointer-events:none
+}
+.stepFoods .foodPlate{height:clamp(82px,7vw,104px);width:clamp(82px,7vw,104px)}
+@media(max-width:860px){.stepFoods .foodPlate{height:54px;width:54px}}
+@media(max-width:355px){.ingredient .foodPlate{height:46px;width:46px}}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ .zoomButton .foodPlate{transition:transform .29s var(--settle)}
+ .zoomButton:hover .foodPlate{transform:scale(1.065)}
+}
+dialog:has(#largeFood){width:min(100%,420px);max-height:94dvh;overflow:auto;padding:18px 22px max(18px,env(safe-area-inset-bottom));scroll-padding:0}
+dialog:has(#largeFood) .close{position:sticky;top:0;z-index:2;margin:0 0 0 10px;min-height:44px;min-width:44px}
+#largeFood h2{font-size:clamp(1.25rem,5vw,1.55rem);margin:0 50px 14px 0;display:flex;align-items:center;min-height:44px;line-height:1.22;padding:0;text-wrap:pretty}
+#largeFood .zoomFood{clear:both;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;border:0;padding:0;background:transparent;width:100%}
+#largeFood .zoomFood .foodPlate{height:auto;width:min(100%,48dvh,346px);border-radius:20px;max-width:100%}
+#largeFood .zoomFood>:is(.photoInfo,img,.dot),#largeFood .zoomFood>.photoInfo img{width:min(100%,46dvh,var(--maxPhoto,280px));height:auto;aspect-ratio:1;object-fit:contain;background-color:#f5e7d4;border-radius:18px;max-height:46dvh}
+#largeFood .zoomFood>.photoInfo img{width:100%}
+#largeFood .zoomFood>.pantry{max-width:160px}
+#largeFood .zoomFood>.pending{display:none}
+#largeFood .fine{font-size:.88rem;line-height:1.4;text-align:center;margin:12px 0;color:var(--muted)}
+#largeFood .aliases{border-top:1px solid var(--line);margin:0 0 4px}
+#largeFood .aliases summary{font-size:.94rem;min-height:44px;padding-block:11px}
+#largeFood .aliases p{font-size:.95rem;line-height:1.5}
+#largeFood .wide{min-height:48px;margin:5px 0 0}
+@media(max-width:355px){dialog:has(#largeFood){padding-inline:16px}}
+@media(max-height:490px) and (min-width:520px){
+ dialog:has(#largeFood){width:min(96vw,660px)}
+ #largeFood{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:4px 20px;align-items:center}
+ #largeFood .zoomFood{grid-column:1;grid-row:1/5}
+ #largeFood h2,#largeFood .fine{margin:0;text-align:left}
+}

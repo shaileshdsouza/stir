@@ -1,0 +1,46 @@
+{
+  "product": "Stir cooking guide",
+  "build": 32,
+  "workerVersion": "a8072f28-adca-4c9d-a279-d8bc6d73ce57",
+  "workerDeployment": "10e30426-2a32-4403-91ed-46b3b639119e",
+  "workerSHA256": "f5d347edbf9bcb806492c40f1de080ad18cca3787656f07105f07555fae3890d",
+  "workerBaseline": "bb3f9b6c-dd37-4fbe-aa16-8fa7b29c299b",
+  "workerBaselineSHA256": "f9ae61e703a62d1f359ebd69e7e972caec354ffec58b9f4c794d544b21c28ca1",
+  "files": [
+    {
+      "name": "diagnostics.mjs",
+      "beforeSHA256": "68abcda141e821204074bdffac0042e3f493854cff31aa7e431f41492316eb7e",
+      "afterSHA256": "5005565b86f22d41566e039597ae4345f0a2f8492b4ea5f97010a76c3d5d874e"
+    },
+    {
+      "name": "guide.css",
+      "beforeSHA256": "29a60cefa24a066174730c2ff37631b7659aca1a0228da0f0dd26ca5c387eb6e",
+      "afterSHA256": "3600837a6d46011fbaadd621fe0a4bc240f590a63e7092d931b25cdd0ea059f8"
+    },
+    {
+      "name": "guide.mjs",
+      "beforeSHA256": "4d941e2e76b242e4c3c98b0d0be294898ee569902024b012ebcb1d8e823857cc",
+      "afterSHA256": "cf2c75371551bd02cd419ea35d380db531d3a30a4cb9b91fd8b2726d10cc7a35"
+    },
+    {
+      "name": "live.mjs",
+      "beforeSHA256": "5114128763b0c4965f19ad1ae33648fc8b1c2c4b4d276e36f0fa47e1fb98e30b",
+      "afterSHA256": "0892a6904e27edc7837f1d901e5a4baca21b54ecbfd7e558ef2a8cb0b91c9f09"
+    },
+    {
+      "name": "pantry-view.mjs",
+      "beforeSHA256": "96a645c3a4e8645424e1bb60bcbb98ce1641cc79815ffee55319682c87118d3c",
+      "afterSHA256": "e3d61c0627f70f24e0fb27ae1ffba3cd551fffc01bc04dbd13f58aeaaa94109b"
+    }
+  ],
+  "header": "laptop-live-32",
+  "preview": "https://stir-next-pwa-d1211.sd-labs.workers.dev/?voice=live&build=32",
+  "tests": {
+    "node": 122,
+    "chromiumSuites": 14,
+    "physicalPhoneAudio": "pending",
+    "ingredientViewports": 4,
+    "judgeTests": 115
+  },
+  "artSHA256": "434005a80838696c33f6d475fc6ba83a62c490ad3c65c5e6a550c05be2cfd3c4"
+}
